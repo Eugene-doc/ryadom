@@ -168,12 +168,13 @@ Android хранит identity (device ID и token), сертификат TLS и 
 ```powershell
 npm test
 npm run build:windows
+npm run build:installer
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-android.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-android.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-windows.ps1
 ```
 
-`npm start` запускает исходный Node-сервер для разработки; физическая привязка к сети и выбор роли требуют Windows-оболочку. Node.js 24+ нужен для исходников, 25.5+ с `--build-sea` — для сборки EXE. Выпуск собран с Node.js 26.13.0 и .NET Framework C# Compiler; оболочка использует Windows Forms, System.Drawing, System.Management и WebView2 SDK. SDK фиксированной версии скачивается скриптом `scripts/fetch-webview2.ps1` и встраивается в EXE; `WebView2Loader.dll` извлекается при первом запуске.
+`npm start` запускает исходный Node-сервер для разработки; физическая привязка к сети и выбор роли требуют Windows-оболочку. Node.js 24+ нужен для исходников, 25.5+ с `--build-sea` — для сборки EXE. Выпуск собран с Node.js 26.13.0 и .NET Framework C# Compiler; оболочка использует Windows Forms, System.Drawing, System.Management и WebView2 SDK. Установщик собирается Inno Setup 6 (`ISCC.exe`, по умолчанию в `%LOCALAPPDATA%\Programs\Inno Setup 6`). SDK фиксированной версии скачивается скриптом `scripts/fetch-webview2.ps1` и встраивается в EXE; `WebView2Loader.dll` извлекается при первом запуске.
 
 Android собирается с JDK 21, SDK Platform 35 и Build Tools 36.0.0 без Gradle. Пути можно задать параметрами `-SdkPath` и `-JdkPath`. APK использует системные Android API. JVM-тесты дополнительно скачивают `org.json:json:20240303` из Maven Central с проверкой SHA-256; библиотека в APK не добавляется.
 
