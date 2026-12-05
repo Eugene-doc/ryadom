@@ -91,6 +91,27 @@
    hkdf, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
   );
 }
+ async function derivePairKey(privateJwk, peerPublicKey, context) {
+  const privateKey = await importPrivate(privateJwk);
+  const peerKey = await importPublic(peerPublicKey);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: peerKey }, privateKey, 256);
+  const hkdf = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+   { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('ryadom-group'), info: encoder.encode(context) },
+   hkdf, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+ }
+ async function encryptWithAad(key, plaintext, aad) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(aad) }, key, encoder.encode(String(plaintext))));
+  return { v: 2, iv: bytesToBase64(iv), data: bytesToBase64(data) };
+ }
+ async function decryptWithAad(key, box, aad) {
+  const value = typeof box === 'string' ? JSON.parse(box) : box;
+  if (!value || value.v !== 2 || !value.iv || !value.data) throw new Error('Некорректный group-box');
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: base64ToBytes(value.iv), additionalData: encoder.encode(aad) }, key, base64ToBytes(value.data));
+  return decoder.decode(plain);
+ }
  async function encryptText(key, text) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(String(text))));
@@ -120,7 +141,7 @@
  function publicKeyFingerprint(publicKey) {
   return sha256(String(publicKey)).then(bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase());
  }
- const api = { available, ensureIdentity, deriveChatKey, encryptText, decryptText, encryptBytes, decryptBytes, safetyNumber, publicKeyFingerprint, b64url, fromB64url, bytesToBase64, base64ToBytes };
+ const api = { available, ensureIdentity, deriveChatKey, derivePairKey, encryptText, decryptText, encryptWithAad, decryptWithAad, encryptBytes, decryptBytes, safetyNumber, publicKeyFingerprint, b64url, fromB64url, bytesToBase64, base64ToBytes };
  if (typeof module !== 'undefined' && module.exports) module.exports = api;
  root.RyadomE2EE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

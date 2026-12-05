@@ -20,4 +20,11 @@ test('0.5 E2E derives the same chat key and encrypts text', async () => {
  const file = await e2ee.encryptBytes(aliceKey, bytes);
  const decrypted = await e2ee.decryptBytes(bobKey, file.iv, file.data);
  assert.equal(new TextDecoder().decode(decrypted), 'encrypted attachment bytes');
+ const context = 'ryadom-group-pairwise-v1:session-1:group-1:alice:bob:3:text';
+ const aad = 'ryadom-group-aad-v1:session-1:group-1:req-1:alice:bob:3:text';
+ const aliceGroup = await e2ee.derivePairKey(alice.privateJwk, bob.publicKey, context);
+ const bobGroup = await e2ee.derivePairKey(bob.privateJwk, alice.publicKey, context);
+ const box = await e2ee.encryptWithAad(aliceGroup, 'групповое сообщение', aad);
+ assert.equal(await e2ee.decryptWithAad(bobGroup, box, aad), 'групповое сообщение');
+ await assert.rejects(() => e2ee.decryptWithAad(bobGroup, box, aad.replace(':bob:', ':charlie:')));
 });

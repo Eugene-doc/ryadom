@@ -40,7 +40,9 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY, type TEXT NOT NULL, chatId TEXT NOT NULL, actorId TEXT, status TEXT NOT NULL, createdAt TEXT NOT NULL, updatedAt TEXT NOT NULL, result TEXT, error TEXT);
  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS revoked_devices (id TEXT PRIMARY KEY, revokedAt TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS chat_members (chatId TEXT NOT NULL, deviceId TEXT NOT NULL, joinedAt TEXT NOT NULL, lastReadSeq INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(chatId,deviceId));
+ CREATE TABLE IF NOT EXISTS chat_members (chatId TEXT NOT NULL, deviceId TEXT NOT NULL, joinedAt TEXT NOT NULL, lastReadSeq INTEGER NOT NULL DEFAULT 0, joinedSeq INTEGER NOT NULL DEFAULT 0, joinOrder INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(chatId,deviceId));
+ CREATE TABLE IF NOT EXISTS chat_invitations (id TEXT PRIMARY KEY, chatId TEXT NOT NULL, inviterDeviceId TEXT NOT NULL, inviteeDeviceId TEXT NOT NULL, status TEXT NOT NULL, requestId TEXT NOT NULL, createdAt TEXT NOT NULL, respondedAt TEXT, UNIQUE(chatId,inviteeDeviceId,status));
+ CREATE TABLE IF NOT EXISTS message_boxes (messageId TEXT NOT NULL, deviceId TEXT NOT NULL, box TEXT NOT NULL, PRIMARY KEY(messageId,deviceId));
  CREATE TABLE IF NOT EXISTS device_keys (sessionId TEXT NOT NULL, deviceId TEXT NOT NULL, publicKey TEXT NOT NULL, algorithm TEXT NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY(sessionId,deviceId));`);
 function columnExists(table, column) { try { return db.prepare(`PRAGMA table_info(${table})`).all().some(x => x.name === column); } catch { return true; } }
 if (!columnExists('files', 'deviceId')) { try { db.exec('ALTER TABLE files ADD COLUMN deviceId TEXT'); } catch {} }
@@ -51,11 +53,18 @@ if (!columnExists('files', 'chatId')) { try { db.exec("ALTER TABLE files ADD COL
 if (!columnExists('files', 'messageId')) { try { db.exec('ALTER TABLE files ADD COLUMN messageId TEXT'); } catch {} }
 if (!columnExists('files', 'state')) { try { db.exec("ALTER TABLE files ADD COLUMN state TEXT NOT NULL DEFAULT 'ready'"); } catch {} }
 if (!columnExists('messages', 'encrypted')) { try { db.exec('ALTER TABLE messages ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0'); } catch {} }
+if (!columnExists('messages', 'membershipVersion')) { try { db.exec('ALTER TABLE messages ADD COLUMN membershipVersion INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('files', 'encrypted')) { try { db.exec('ALTER TABLE files ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('chats', 'deletionRevision')) { try { db.exec('ALTER TABLE chats ADD COLUMN deletionRevision INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('chats', 'sessionId')) { try { db.exec("ALTER TABLE chats ADD COLUMN sessionId TEXT NOT NULL DEFAULT ''"); } catch {} }
 if (!columnExists('chats', 'term')) { try { db.exec('ALTER TABLE chats ADD COLUMN term INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('chats', 'hostDeviceId')) { try { db.exec('ALTER TABLE chats ADD COLUMN hostDeviceId TEXT'); } catch {} }
+if (!columnExists('chats', 'membershipVersion')) { try { db.exec('ALTER TABLE chats ADD COLUMN membershipVersion INTEGER NOT NULL DEFAULT 0'); } catch {} }
+if (!columnExists('chats', 'creationRequestId')) { try { db.exec('ALTER TABLE chats ADD COLUMN creationRequestId TEXT'); } catch {} }
+if (!columnExists('chat_members', 'joinedSeq')) { try { db.exec('ALTER TABLE chat_members ADD COLUMN joinedSeq INTEGER NOT NULL DEFAULT 0'); } catch {} }
+if (!columnExists('chat_members', 'joinOrder')) { try { db.exec('ALTER TABLE chat_members ADD COLUMN joinOrder INTEGER NOT NULL DEFAULT 0'); } catch {} }
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS chat_invitations_pending ON chat_invitations(chatId,inviteeDeviceId) WHERE status='pending'");
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS chat_invitations_request ON chat_invitations(chatId,inviterDeviceId,requestId)');
 db.prepare("INSERT OR IGNORE INTO chats (id,type,title,ownerDeviceId,created,revision,deletionRevision,epoch) VALUES ('legacy','legacy','Свои устройства',NULL,?,0,0,0)").run(new Date().toISOString());
 db.exec("UPDATE messages SET chatId='legacy' WHERE chatId IS NULL OR chatId=''");
 db.exec("UPDATE files SET chatId='legacy' WHERE chatId IS NULL OR chatId=''");
@@ -187,6 +196,24 @@ function broadcast(type, value, hostOnly = false) {
   try { res.write(data); if (res.writableLength > 1024 * 1024) { res.destroy(); clients.delete(res); } } catch { clients.delete(res); }
  }
 }
+function broadcastToDevices(deviceIds, type, value) {
+ const wanted = new Set(deviceIds);
+ const data = `event: ${type}\ndata: ${JSON.stringify(value)}\n\n`;
+ for (const [res, c] of clients) {
+  if (!wanted.has(c.deviceId)) continue;
+  if (c.sessionExpires && c.sessionExpires <= Date.now()) { try { res.end(); } catch {} clients.delete(res); continue; }
+  try { res.write(data); if (res.writableLength > 1024 * 1024) { res.destroy(); clients.delete(res); } } catch { clients.delete(res); }
+ }
+}
+function membersOf(chatId) {
+ if (chatId === 'legacy') return db.prepare('SELECT id AS deviceId FROM devices').all().map(x => x.deviceId);
+ return db.prepare('SELECT deviceId FROM chat_members WHERE chatId=? ORDER BY joinOrder,joinedAt').all(chatId).map(x => x.deviceId);
+}
+function groupMessageFor(row, deviceId) {
+ const box = db.prepare('SELECT box FROM message_boxes WHERE messageId=? AND deviceId=?').get(row.id, deviceId);
+ if (!box) return null;
+ return { ...message(row), text: box.box, envelope: 'group', encrypted: true };
+}
 function closeClients(match, type) {
  for (const [res, c] of clients) {
   if (match && !match(c)) continue;
@@ -205,7 +232,11 @@ function addMessage(d, text, file, requestId, announce = true, chatId = 'legacy'
  const result = message(db.prepare('SELECT * FROM messages WHERE id=?').get(id));
  result.revision = bumpRevision(chatId);
  result.epoch = chatRow(chatId).epoch;
- if (announce) broadcast('message', result); return result;
+ if (announce) {
+  if (chatId === 'legacy') broadcast('message', result);
+  else broadcastToDevices(membersOf(chatId), 'message', result);
+ }
+ return result;
 }
 function cleanName(value) { return String(value || '').replace(/[\x00-\x1f\x7f/\\]/g, '').trim().slice(0, 180) || 'Файл'; }
 function privateChatId(first, second) { return 'private-' + sha([first, second].sort().join(':')).slice(0, 24); }
@@ -222,12 +253,32 @@ function chatSummary(deviceRow, chat) {
  const last = db.prepare('SELECT id,deviceId,text,file,created,seq,encrypted FROM messages WHERE chatId=? AND deletedAt IS NULL ORDER BY seq DESC LIMIT 1').get(chat.id);
  const unread = chat.id === 'legacy' ? 0 : db.prepare('SELECT count(*) AS n FROM messages WHERE chatId=? AND deletedAt IS NULL AND seq>? AND deviceId<>?').get(chat.id, member ? member.lastReadSeq : 0, deviceRow.id).n;
  const members = chat.id === 'legacy' ? [] : db.prepare('SELECT d.id,d.name FROM chat_members m JOIN devices d ON d.id=m.deviceId WHERE m.chatId=? ORDER BY m.joinedAt').all(chat.id);
- return { id: chat.id, type: chat.type, title: chat.title, sessionId: chat.sessionId, revision: chat.revision, epoch: chat.epoch, unread, last: last ? { id: last.id, deviceId: last.deviceId, text: last.encrypted ? '' : last.text, encrypted: !!last.encrypted, created: last.created, seq: last.seq } : null, members };
+ return { id: chat.id, type: chat.type, title: chat.title, sessionId: chat.sessionId, revision: chat.revision, epoch: chat.epoch, ownerDeviceId: chat.ownerDeviceId, membershipVersion: chat.membershipVersion || 0, unread, last: last ? { id: last.id, deviceId: last.deviceId, text: last.encrypted ? '' : last.text, encrypted: !!last.encrypted, created: last.created, seq: last.seq } : null, members };
 }
 function chatsFor(deviceRow) {
  const rows = db.prepare("SELECT * FROM chats WHERE id='legacy' OR id IN (SELECT chatId FROM chat_members WHERE deviceId=?) ORDER BY created").all(deviceRow.id);
  return rows.map(chat => chatSummary(deviceRow, chat));
 }
+function groupMemberIds(chatId) { return membersOf(chatId); }
+function nextJoinOrder(chatId) { return (db.prepare('SELECT COALESCE(MAX(joinOrder),0) AS n FROM chat_members WHERE chatId=?').get(chatId).n || 0) + 1; }
+function nextChatSeq(chatId) { return db.prepare('SELECT COALESCE(MAX(seq),0) AS n FROM messages WHERE chatId=?').get(chatId).n || 0; }
+function addGroupMember(chatId, deviceId, joinedSeq) {
+ db.prepare('INSERT INTO chat_members (chatId,deviceId,joinedAt,lastReadSeq,joinedSeq,joinOrder) VALUES (?,?,?,?,?,?)').run(chatId, deviceId, now(), joinedSeq, joinedSeq, nextJoinOrder(chatId));
+}
+function groupInvite(chatId, inviter, inviteeId, requestId) {
+ const old = db.prepare('SELECT * FROM chat_invitations WHERE chatId=? AND inviterDeviceId=? AND requestId=?').get(chatId, inviter.id, requestId);
+ if (old) return old;
+ const pending = db.prepare("SELECT * FROM chat_invitations WHERE chatId=? AND inviteeDeviceId=? AND status='pending'").get(chatId, inviteeId);
+ if (pending) return pending;
+ const id = crypto.randomUUID();
+ db.prepare("INSERT INTO chat_invitations (id,chatId,inviterDeviceId,inviteeDeviceId,status,requestId,createdAt,respondedAt) VALUES (?,?,?,?,'pending',?,?,NULL)").run(id, chatId, inviter.id, inviteeId, requestId, now());
+ return db.prepare('SELECT * FROM chat_invitations WHERE id=?').get(id);
+}
+function invitationView(inv) {
+ const chat = chatRow(inv.chatId); const inviter = db.prepare('SELECT id,name FROM devices WHERE id=?').get(inv.inviterDeviceId);
+ return { ...inv, chat: chat ? { id: chat.id, type: chat.type, title: chat.title } : null, inviter: inviter || null };
+}
+
 function sniff(file) {
  const fd = fs.openSync(file, 'r'); const b = Buffer.alloc(32); try { fs.readSync(fd, b, 0, 32, 0); } finally { fs.closeSync(fd); }
  if (b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png';
@@ -280,7 +331,7 @@ function clearEphemeralData() {
    try { fs.rmSync(path.join(uploads, name), { force: true, recursive: true }); } catch { pending = true; }
   }
  } catch { pending = true; }
- db.exec("DELETE FROM messages; DELETE FROM files; DELETE FROM operations; DELETE FROM chat_members; DELETE FROM device_keys; DELETE FROM chats WHERE id<>'legacy';");
+ db.exec("DELETE FROM messages; DELETE FROM files; DELETE FROM operations; DELETE FROM chat_members; DELETE FROM chat_invitations; DELETE FROM message_boxes; DELETE FROM device_keys; DELETE FROM chats WHERE id<>'legacy';");
  db.prepare('UPDATE chats SET revision=0,deletionRevision=0,epoch=0 WHERE id=?').run('legacy');
  return pending;
 }
@@ -463,7 +514,28 @@ const server = http.createServer(async (req, res) => {
   if (route === '/api/chats' && req.method === 'GET') return send(res, 200, { chats: chatsFor(d) });
   if (route === '/api/chats' && req.method === 'POST') {
    const body = await json(req);
-   if (body.type !== 'private') throw error(400, 'Пока поддерживаются только личные чаты');
+   if (body.type === 'group') {
+    const title = String(body.title || '').trim().slice(0, 80);
+    if (!title) throw error(400, 'Введите название группы');
+    const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 80);
+    const existing = db.prepare('SELECT * FROM chats WHERE type=? AND creationRequestId=?').get('group', requestId);
+    if (existing) return send(res, 201, { chat: chatSummary(d, existing), invitations: [] });
+    const ids = [...new Set((Array.isArray(body.inviteeDeviceIds) ? body.inviteeDeviceIds : []).map(String))].filter(id => id && id !== d.id);
+    if (ids.length < 1 || ids.length > 9) throw error(400, 'В группу нужно пригласить от 1 до 9 устройств');
+    for (const id of ids) if (!db.prepare('SELECT id FROM devices WHERE id=?').get(id)) throw error(404, 'Устройство не найдено');
+    const id = 'group-' + crypto.randomBytes(12).toString('hex');
+    let invitations = [];
+    db.exec('BEGIN IMMEDIATE');
+    try {
+     db.prepare("INSERT INTO chats (id,type,title,ownerDeviceId,created,revision,deletionRevision,epoch,sessionId,term,hostDeviceId,membershipVersion,creationRequestId) VALUES (?,?,?,?,?,0,0,0,?,?,?,1,?)").run(id, 'group', title, d.id, now(), chatRow().sessionId, chatRow().term, chatRow().hostDeviceId, requestId);
+     db.prepare('INSERT INTO chat_members (chatId,deviceId,joinedAt,lastReadSeq,joinedSeq,joinOrder) VALUES (?,?,?,0,0,1)').run(id, d.id, now());
+     for (const invitee of ids) invitations.push(groupInvite(id, d, invitee, crypto.randomUUID()));
+     db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    for (const invite of invitations) broadcastToDevices([invite.inviteeDeviceId], 'chat_invitation', invitationView(invite));
+    return send(res, 201, { chat: chatSummary(d, chatRow(id)), invitations: invitations.map(invitationView) });
+   }
+   if (body.type !== 'private') throw error(400, 'Пока поддерживаются только личные и групповые чаты');
    const peerId = String(body.peerDeviceId || '');
    if (!peerId || peerId === d.id) throw error(400, 'Выберите другое устройство');
    const peer = db.prepare('SELECT id,name FROM devices WHERE id=?').get(peerId);
@@ -479,6 +551,87 @@ const server = http.createServer(async (req, res) => {
    }
    return send(res, 201, { chat: chatSummary(d, chat) });
   }
+  if (route === '/api/invitations' && req.method === 'GET') {
+   const rows = db.prepare("SELECT * FROM chat_invitations WHERE inviteeDeviceId=? AND status='pending' ORDER BY createdAt").all(d.id);
+   return send(res, 200, { invitations: rows.map(invitationView) });
+  }
+  if (route.startsWith('/api/chats/') && route.endsWith('/members') && req.method === 'GET') {
+   const chatId = decodeURIComponent(route.slice('/api/chats/'.length, -'/members'.length));
+   chatAccess(d, chatId);
+   return send(res, 200, { members: chatSummary(d, chatRow(chatId)).members, ownerDeviceId: chatRow(chatId).ownerDeviceId, membershipVersion: chatRow(chatId).membershipVersion || 0 });
+  }
+  if (route.startsWith('/api/chats/') && route.endsWith('/invitations') && req.method === 'POST') {
+   const chatId = decodeURIComponent(route.slice('/api/chats/'.length, -'/invitations'.length));
+   const chat = chatAccess(d, chatId);
+   if (chat.type !== 'group') throw error(400, 'Приглашения доступны только в группах');
+   const body = await json(req);
+   const ids = [...new Set((Array.isArray(body.inviteeDeviceIds) ? body.inviteeDeviceIds : []).map(String))].filter(id => id && id !== d.id);
+   if (!ids.length) throw error(400, 'Выберите хотя бы одно устройство');
+   const current = db.prepare('SELECT count(*) AS n FROM chat_members WHERE chatId=?').get(chatId).n;
+   const pending = db.prepare("SELECT count(*) AS n FROM chat_invitations WHERE chatId=? AND status='pending'").get(chatId).n;
+   if (current + pending + ids.length > 10) throw error(400, 'В группе может быть не больше 10 устройств');
+   const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 80);
+   const invitations = [];
+   for (const inviteeId of ids) {
+    if (db.prepare('SELECT 1 FROM chat_members WHERE chatId=? AND deviceId=?').get(chatId, inviteeId)) continue;
+    if (!db.prepare('SELECT id FROM devices WHERE id=?').get(inviteeId)) throw error(404, 'Устройство не найдено');
+    const invite = groupInvite(chatId, d, inviteeId, requestId + ':' + inviteeId);
+    invitations.push(invite); broadcastToDevices([inviteeId], 'chat_invitation', invitationView(invite));
+   }
+   return send(res, 200, { invitations: invitations.map(invitationView) });
+  }
+  if (route.startsWith('/api/invitations/') && route.endsWith('/respond') && req.method === 'POST') {
+   const invitationId = decodeURIComponent(route.slice('/api/invitations/'.length, -'/respond'.length));
+   const invitation = db.prepare('SELECT * FROM chat_invitations WHERE id=?').get(invitationId);
+   if (!invitation || invitation.inviteeDeviceId !== d.id) throw error(404, 'Приглашение не найдено');
+   const body = await json(req); const decision = body.decision === 'reject' ? 'reject' : 'accept';
+   if (invitation.status === 'accepted' && decision === 'accept') return send(res, 200, { ok: true, chatId: invitation.chatId });
+   if (invitation.status === 'rejected' && decision === 'reject') return send(res, 200, { ok: true, chatId: invitation.chatId });
+   if (invitation.status !== 'pending') throw error(409, 'Приглашение уже обработано');
+   if (decision === 'reject') {
+    db.prepare("UPDATE chat_invitations SET status='rejected',respondedAt=? WHERE id=?").run(now(), invitationId);
+    broadcastToDevices([invitation.inviterDeviceId], 'chat_invitation_responded', { invitationId, chatId: invitation.chatId, decision: 'reject' });
+    return send(res, 200, { ok: true, chatId: invitation.chatId });
+   }
+   if (!db.prepare('SELECT 1 FROM device_keys WHERE sessionId=? AND deviceId=?').get(chatRow().sessionId, d.id)) throw error(409, 'Сначала отправьте E2E-ключ устройства');
+   db.exec('BEGIN IMMEDIATE');
+   try {
+    const joinedSeq = nextChatSeq(invitation.chatId);
+    addGroupMember(invitation.chatId, d.id, joinedSeq);
+    db.prepare("UPDATE chat_invitations SET status='accepted',respondedAt=? WHERE id=?").run(now(), invitationId);
+    db.prepare('UPDATE chats SET membershipVersion=membershipVersion+1,revision=revision+1 WHERE id=?').run(invitation.chatId);
+    db.exec('COMMIT');
+   } catch (e) { db.exec('ROLLBACK'); throw e; }
+   broadcastToDevices(membersOf(invitation.chatId), 'chat_member_joined', { chatId: invitation.chatId, deviceId: d.id, membershipVersion: chatRow(invitation.chatId).membershipVersion });
+   return send(res, 200, { ok: true, chat: chatSummary(d, chatRow(invitation.chatId)) });
+  }
+  if (route.startsWith('/api/chats/') && route.endsWith('/leave') && req.method === 'POST') {
+   const chatId = decodeURIComponent(route.slice('/api/chats/'.length, -'/leave'.length));
+   const chat = chatAccess(d, chatId);
+   if (chat.type !== 'group') throw error(400, 'Выйти можно только из группы');
+   const remaining = membersOf(chatId).filter(id => id !== d.id);
+   db.exec('BEGIN IMMEDIATE');
+   try {
+    db.prepare('DELETE FROM chat_members WHERE chatId=? AND deviceId=?').run(chatId, d.id);
+    db.prepare("DELETE FROM chat_invitations WHERE chatId=? AND inviterDeviceId=? AND status='pending'").run(chatId, d.id);
+    if (!remaining.length) {
+     db.prepare('DELETE FROM message_boxes WHERE messageId IN (SELECT id FROM messages WHERE chatId=?)').run(chatId);
+     db.prepare('DELETE FROM messages WHERE chatId=?').run(chatId);
+     db.prepare('DELETE FROM chat_invitations WHERE chatId=?').run(chatId);
+     db.prepare('DELETE FROM chats WHERE id=?').run(chatId);
+    } else {
+     db.prepare('UPDATE chats SET membershipVersion=membershipVersion+1,revision=revision+1 WHERE id=?').run(chatId);
+     if (chat.ownerDeviceId === d.id) {
+      const next = db.prepare('SELECT deviceId FROM chat_members WHERE chatId=? ORDER BY joinOrder,joinedAt LIMIT 1').get(chatId);
+      if (next) db.prepare('UPDATE chats SET ownerDeviceId=? WHERE id=?').run(next.deviceId, chatId);
+     }
+    }
+    db.exec('COMMIT');
+   } catch (e) { db.exec('ROLLBACK'); throw e; }
+   broadcastToDevices(remaining, 'chat_member_left', { chatId, deviceId: d.id, membershipVersion: remaining.length ? chatRow(chatId).membershipVersion : 0 });
+   return send(res, 200, { ok: true, chatId });
+  }
+
   if (route.startsWith('/api/chats/') && route.endsWith('/read') && req.method === 'POST') {
    const chatId = decodeURIComponent(route.slice('/api/chats/'.length, -'/read'.length));
    chatAccess(d, chatId);
@@ -492,7 +645,12 @@ const server = http.createServer(async (req, res) => {
    const publicKey = String(body.publicKey || '');
    const algorithm = String(body.algorithm || 'ECDH-P256').slice(0, 40);
    if (publicKey.length < 20 || publicKey.length > 4096) throw error(400, 'Некорректный публичный ключ');
-   db.prepare('INSERT INTO device_keys (sessionId,deviceId,publicKey,algorithm,createdAt) VALUES (?,?,?,?,?) ON CONFLICT(sessionId,deviceId) DO UPDATE SET publicKey=excluded.publicKey,algorithm=excluded.algorithm,createdAt=excluded.createdAt').run(chatRow().sessionId, d.id, publicKey, algorithm, now());
+   const existing = db.prepare('SELECT publicKey,algorithm FROM device_keys WHERE sessionId=? AND deviceId=?').get(chatRow().sessionId, d.id);
+   if (existing) {
+    if (existing.publicKey !== publicKey) throw error(409, 'Публичный ключ устройства уже зарегистрирован');
+    return send(res, 200, { ok: true, unchanged: true });
+   }
+   db.prepare('INSERT INTO device_keys (sessionId,deviceId,publicKey,algorithm,createdAt) VALUES (?,?,?,?,?)').run(chatRow().sessionId, d.id, publicKey, algorithm, now());
    return send(res, 200, { ok: true });
   }
   if (route === '/api/keys' && req.method === 'GET') {
@@ -514,19 +672,54 @@ const server = http.createServer(async (req, res) => {
   }
   if (route === '/api/messages' && req.method === 'GET') {
    const chatId = url.searchParams.get('chatId') || 'legacy';
-   chatAccess(d, chatId);
+   const chat = chatAccess(d, chatId);
+   const member = chatId === 'legacy' ? null : db.prepare('SELECT joinedSeq FROM chat_members WHERE chatId=? AND deviceId=?').get(chatId, d.id);
+   const joinedSeq = chat.type === 'group' && member ? member.joinedSeq : 0;
    if (url.searchParams.has('after')) {
-    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
-    return send(res, 200, db.prepare('SELECT * FROM messages WHERE deletedAt IS NULL AND chatId=? AND seq>? ORDER BY seq LIMIT 100').all(chatId, after).map(message));
+    const after = Math.max(joinedSeq, Number(url.searchParams.get('after')) || 0);
+    const rows = db.prepare('SELECT * FROM messages WHERE deletedAt IS NULL AND chatId=? AND seq>? ORDER BY seq LIMIT 100').all(chatId, after);
+    return send(res, 200, rows.map(row => chat.type === 'group' ? groupMessageFor(row, d.id) : message(row)).filter(Boolean));
    }
    const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER;
-   return send(res, 200, db.prepare('SELECT * FROM messages WHERE deletedAt IS NULL AND chatId=? AND seq<? ORDER BY seq DESC LIMIT 100').all(chatId, before).reverse().map(message));
+   const rows = db.prepare('SELECT * FROM messages WHERE deletedAt IS NULL AND chatId=? AND seq<? AND seq>? ORDER BY seq DESC LIMIT 100').all(chatId, before, joinedSeq).reverse();
+   return send(res, 200, rows.map(row => chat.type === 'group' ? groupMessageFor(row, d.id) : message(row)).filter(Boolean));
   }
   if (route === '/api/messages' && req.method === 'POST') {
    if (!allowRate(d.id, 'msg', MSG_PER_MIN)) throw error(429, 'Слишком часто. Подождите минуту');
    const body = await json(req); const text = String(body.text || '').trim();
    const chatId = String(body.chatId || 'legacy');
-   chatAccess(d, chatId);
+   const chat = chatAccess(d, chatId);
+   if (chat.type === 'group') {
+    if (!body.encrypted) throw error(400, 'Групповые сообщения должны быть зашифрованы');
+    let envelope;
+    try { envelope = JSON.parse(text); } catch { throw error(400, 'Некорректный group-envelope'); }
+    if (!envelope || envelope.v !== 2 || !Array.isArray(envelope.boxes)) throw error(400, 'Некорректный group-envelope');
+    if (Number(envelope.membershipVersion) !== Number(chat.membershipVersion)) throw error(409, 'Состав группы изменился. Повторите отправку');
+    const members = membersOf(chatId);
+    const boxes = envelope.boxes;
+    if (boxes.length !== members.length) throw error(400, 'Нужен ровно один box на каждого участника');
+    const seen = new Set();
+    for (const box of boxes) {
+     if (!box || !members.includes(box.recipientDeviceId) || seen.has(box.recipientDeviceId)) throw error(400, 'Некорректный получатель box');
+     if (!box.iv || !box.data) throw error(400, 'Некорректный box');
+     seen.add(box.recipientDeviceId);
+    }
+    if (seen.size !== members.length) throw error(400, 'Нужен box на каждого участника');
+    const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 80);
+    const old = db.prepare('SELECT * FROM messages WHERE requestId=?').get(requestId);
+    if (old) { if (old.deviceId !== d.id || old.chatId !== chatId) throw error(409, 'Повторите отправку'); return send(res, 200, groupMessageFor(old, d.id)); }
+    const id = crypto.randomUUID();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+     db.prepare('INSERT INTO messages (id,deviceId,deviceName,text,file,created,requestId,chatId,encrypted,membershipVersion) VALUES (?,?,?,?,NULL,?,?,?,1,?)').run(id, d.id, d.name, '', now(), requestId, chatId, Number(envelope.membershipVersion));
+     for (const box of boxes) db.prepare('INSERT INTO message_boxes (messageId,deviceId,box) VALUES (?,?,?)').run(id, box.recipientDeviceId, JSON.stringify({ v: 2, iv: box.iv, data: box.data }));
+     db.prepare('UPDATE chats SET revision=revision+1 WHERE id=?').run(chatId);
+     db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    const row = db.prepare('SELECT * FROM messages WHERE id=?').get(id);
+    for (const memberId of members) { const own = groupMessageFor(row, memberId); if (own) broadcastToDevices([memberId], 'message', own); }
+    return send(res, 201, groupMessageFor(row, d.id));
+   }
    const limit = body.encrypted ? 64000 : 12000;
    if (!text || text.length > limit) throw error(400, `Сообщение должно содержать от 1 до ${limit} символов`);
    const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 80);
@@ -623,6 +816,7 @@ const server = http.createServer(async (req, res) => {
    const chatId = url.searchParams.get('chatId') || 'legacy';
    chatAccess(d, chatId);
    const encrypted = url.searchParams.get('encrypted') === '1';
+   if (db.prepare('SELECT type FROM chats WHERE id=?').get(chatId)?.type === 'group') throw error(400, 'Вложения в группах появятся в следующем обновлении');
    const encryptedMeta = encrypted ? String(url.searchParams.get('meta') || '') : '';
    if (encryptedMeta.length > 16000) throw error(400, 'Слишком большой зашифрованный заголовок файла');
    const old = db.prepare('SELECT * FROM messages WHERE requestId=? AND deviceId=?').get(requestId, d.id);

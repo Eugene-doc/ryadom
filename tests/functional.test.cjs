@@ -52,6 +52,53 @@ test('browser E2E asset is served by every host', async () => {
  assert.match(await r.text(), /RyadomE2EE/);
 });
 
+test('group invitations, membership boundary and leave', async () => {
+ const host = await login();
+ const alice = await pair(host, 'Группа Алиса');
+ const bob = await pair(host, 'Группа Боб');
+ const charlie = await pair(host, 'Группа Чарли');
+ const dana = await pair(host, 'Группа Дана');
+ const ids = {};
+ for (const [name, cookie] of [['alice', alice], ['bob', bob], ['charlie', charlie], ['dana', dana]]) {
+  ids[name] = (await req('/api/state', { cookie })).data.me.id;
+  await req('/api/keys', { method: 'POST', body: { publicKey: `${name}-public-key-0123456789`, algorithm: 'ECDH-P256' }, cookie });
+ }
+ const created = await req('/api/chats', { method: 'POST', body: { type: 'group', title: 'Тестовая группа', inviteeDeviceIds: [ids.bob, ids.charlie], requestId: 'group-create-1' }, cookie: alice });
+ assert.equal(created.r.status, 201, JSON.stringify(created.data) + logs);
+ const groupId = created.data.chat.id;
+ assert.equal(created.data.invitations.length, 2);
+ const bobInvites = await req('/api/invitations', { cookie: bob });
+ assert.equal(bobInvites.data.invitations.length, 1);
+ const bobAccepted = await req(`/api/invitations/${bobInvites.data.invitations[0].id}/respond`, { method: 'POST', body: { decision: 'accept' }, cookie: bob });
+ assert.equal(bobAccepted.r.status, 200, JSON.stringify(bobAccepted.data) + logs);
+ const box = id => ({ recipientDeviceId: id, iv: 'aXY=', data: 'Y2lwaGVy' });
+ const first = await req('/api/messages', { method: 'POST', body: { chatId: groupId, encrypted: true, requestId: 'group-msg-1', text: JSON.stringify({ v: 2, membershipVersion: 2, boxes: [box(ids.alice), box(ids.bob)] }) }, cookie: alice });
+ assert.equal(first.r.status, 201, JSON.stringify(first.data) + logs);
+ const charlieInvite = (await req('/api/invitations', { cookie: charlie })).data.invitations[0];
+ const charlieAccepted = await req(`/api/invitations/${charlieInvite.id}/respond`, { method: 'POST', body: { decision: 'accept' }, cookie: charlie });
+ assert.equal(charlieAccepted.r.status, 200, JSON.stringify(charlieAccepted.data) + logs);
+ assert.equal((await req(`/api/messages?chatId=${encodeURIComponent(groupId)}`, { cookie: charlie })).data.length, 0);
+ const missing = await req('/api/messages', { method: 'POST', body: { chatId: groupId, encrypted: true, requestId: 'group-msg-missing', text: JSON.stringify({ v: 2, membershipVersion: 3, boxes: [box(ids.alice), box(ids.bob)] }) }, cookie: alice });
+ assert.equal(missing.r.status, 400);
+ const second = await req('/api/messages', { method: 'POST', body: { chatId: groupId, encrypted: true, requestId: 'group-msg-2', text: JSON.stringify({ v: 2, membershipVersion: 3, boxes: [box(ids.alice), box(ids.bob), box(ids.charlie)] }) }, cookie: alice });
+ assert.equal(second.r.status, 201, JSON.stringify(second.data) + logs);
+ const charlieMessages = await req(`/api/messages?chatId=${encodeURIComponent(groupId)}`, { cookie: charlie });
+ assert.equal(charlieMessages.data.length, 1);
+ assert.equal(charlieMessages.data[0].envelope, 'group');
+ const stranger = await pair(host, 'Группа Чужой');
+ assert.equal((await req(`/api/messages?chatId=${encodeURIComponent(groupId)}`, { cookie: stranger })).r.status, 403);
+ const leave = await req(`/api/chats/${encodeURIComponent(groupId)}/leave`, { method: 'POST', body: {}, cookie: bob });
+ assert.equal(leave.r.status, 200);
+ assert.equal((await req(`/api/messages?chatId=${encodeURIComponent(groupId)}`, { cookie: bob })).r.status, 403);
+ const charlieMembers = await req(`/api/chats/${encodeURIComponent(groupId)}/members`, { cookie: charlie });
+ assert.ok(!charlieMembers.data.members.some(member => member.id === ids.bob));
+ const invited = await req(`/api/chats/${encodeURIComponent(groupId)}/invitations`, { method: 'POST', body: { inviteeDeviceIds: [ids.dana], requestId: 'group-invite-dana' }, cookie: charlie });
+ assert.equal(invited.r.status, 200, JSON.stringify(invited.data) + logs);
+ const danaInvite = (await req('/api/invitations', { cookie: dana })).data.invitations[0];
+ const danaAccepted = await req(`/api/invitations/${danaInvite.id}/respond`, { method: 'POST', body: { decision: 'accept' }, cookie: dana });
+ assert.equal(danaAccepted.r.status, 200, JSON.stringify(danaAccepted.data) + logs);
+});
+
 async function req(route, { method = 'GET', body, cookie, headers = {} } = {}) {
  const r = await fetch(base + route, {
   method,
