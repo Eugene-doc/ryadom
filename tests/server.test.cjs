@@ -42,7 +42,7 @@ async function pairingCode(cookie){
 }
 async function pairDevice(cookie,name,customCode){
  const code=customCode||await pairingCode(cookie);
- const pending=await call('/api/pair','POST',{name,code,protocol:4},'');
+ const pending=await call('/api/pair','POST',{name,code,protocol:5},'');
  assert.equal(pending.r.status,202,JSON.stringify(pending.data)+logs);
  const approve=await call('/api/host/pair/approve','POST',{requestId:pending.data.requestId},cookie);
  assert.equal(approve.r.status,200,JSON.stringify(approve.data)+logs);
@@ -53,10 +53,10 @@ async function pairDevice(cookie,name,customCode){
 before(async()=>{await start();host=await loginHost();});
 after(async()=>{await stop();fs.rmSync(dir,{recursive:true,force:true});});
 
-test('Protocol 4 exposes the session chat revision',async()=>{
+test('Protocol 5 exposes the session chat revision',async()=>{
  const health=await fetch(`${base}/api/health`);
  const h=await health.json();
- assert.equal(h.protocol,4);
+ assert.equal(h.protocol,5);
  const {r,data}=await call('/api/state','GET',undefined,host);
  assert.equal(r.status,200);
  assert.equal(data.chat.id,'legacy');
@@ -66,7 +66,7 @@ test('Protocol 4 exposes the session chat revision',async()=>{
  assert.equal(typeof data.chat.sessionId,'string');
  assert.equal(typeof data.chat.term,'number');
  assert.equal(typeof data.chat.hostDeviceId,'string');
- assert.equal(data.server.protocol,4);
+ assert.equal(data.server.protocol,5);
 });
 
 test('Private chat end-to-end',async t=>{
@@ -88,8 +88,8 @@ test('Private chat end-to-end',async t=>{
  await t.test('Pair a second device with host approval and hide owner controls',async()=>{
   const state=(await call('/api/state')).data;
   assert.ok(state.pairing.code);
-  assert.equal((await call('/api/pair','POST',{name:'Android',code:'00000000',protocol:4},'')).r.status,403);
-  const pending=await call('/api/pair','POST',{name:'Мой Android',code:state.pairing.code,protocol:4},'');
+  assert.equal((await call('/api/pair','POST',{name:'Android',code:'00000000',protocol:5},'')).r.status,403);
+  const pending=await call('/api/pair','POST',{name:'Мой Android',code:state.pairing.code,protocol:5},'');
   assert.equal(pending.r.status,202);
   assert.equal((await call('/api/state','GET',undefined,'')).r.status,401);
   const approved=await call('/api/host/pair/approve','POST',{requestId:pending.data.requestId});
@@ -157,7 +157,7 @@ test('Private chat end-to-end',async t=>{
  });
  await t.test('Close pairing and revoke device access',async()=>{
   await call('/api/host/pairing','POST',{enabled:false});
-  assert.equal((await call('/api/pair','POST',{name:'test',code:'12345678',protocol:4},'')).r.status,403);
+  assert.equal((await call('/api/pair','POST',{name:'test',code:'12345678',protocol:5},'')).r.status,403);
   assert.equal((await call(`/api/host/devices/${clientId}`,'DELETE',{})).r.status,200);
   assert.equal((await call('/api/state','GET',undefined,client)).r.status,401);
   assert.equal((await fetch(base+'/files/'+fileId,{headers:{Cookie:client}})).status,401);

@@ -8,8 +8,8 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.5.1';
-const PROTOCOL = 4;
+const VERSION = '0.6.0';
+const PROTOCOL = 5;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
 const DATA = process.env.RYADOM_DATA || path.join(process.env.LOCALAPPDATA || os.homedir(), 'Ryadom');
@@ -83,6 +83,7 @@ function importTrustRoster() {
   const value = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const id of Array.isArray(value.revoked) ? value.revoked : []) {
    if (!/^d1-[0-9a-f]{32}$/.test(String(id || ''))) continue;
+   removeDeviceFromGroups(id);
    db.prepare('INSERT OR IGNORE INTO revoked_devices (id,revokedAt) VALUES (?,?)').run(id, now());
    db.prepare('DELETE FROM devices WHERE id=? AND host=0').run(id);
    db.prepare('DELETE FROM sessions WHERE deviceId=?').run(id);
@@ -213,6 +214,29 @@ function groupMessageFor(row, deviceId) {
  const box = db.prepare('SELECT box FROM message_boxes WHERE messageId=? AND deviceId=?').get(row.id, deviceId);
  if (!box) return null;
  return { ...message(row), text: box.box, envelope: 'group', encrypted: true };
+}
+function removeDeviceFromGroups(deviceId) {
+ const groups = db.prepare("SELECT id FROM chats WHERE type='group' AND id IN (SELECT chatId FROM chat_members WHERE deviceId=?)").all(deviceId);
+ for (const group of groups) {
+  const chatId = group.id;
+  const remaining = membersOf(chatId).filter(id => id !== deviceId);
+  db.prepare('DELETE FROM chat_members WHERE chatId=? AND deviceId=?').run(chatId, deviceId);
+  db.prepare("DELETE FROM chat_invitations WHERE chatId=? AND (inviterDeviceId=? OR inviteeDeviceId=?) AND status='pending'").run(chatId, deviceId, deviceId);
+  if (!remaining.length) {
+   db.prepare('DELETE FROM message_boxes WHERE messageId IN (SELECT id FROM messages WHERE chatId=?)').run(chatId);
+   db.prepare('DELETE FROM messages WHERE chatId=?').run(chatId);
+   db.prepare('DELETE FROM chat_invitations WHERE chatId=?').run(chatId);
+   db.prepare('DELETE FROM chats WHERE id=?').run(chatId);
+  } else {
+   db.prepare('UPDATE chats SET membershipVersion=membershipVersion+1,revision=revision+1 WHERE id=?').run(chatId);
+   const chat = chatRow(chatId);
+   if (chat.ownerDeviceId === deviceId) {
+    const next = db.prepare('SELECT deviceId FROM chat_members WHERE chatId=? ORDER BY joinOrder,joinedAt LIMIT 1').get(chatId);
+    if (next) db.prepare('UPDATE chats SET ownerDeviceId=? WHERE id=?').run(next.deviceId, chatId);
+   }
+   broadcastToDevices(remaining, 'chat_member_left', { chatId, deviceId });
+  }
+ }
 }
 function closeClients(match, type) {
  for (const [res, c] of clients) {
@@ -459,7 +483,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (route === '/api/auth' && req.method === 'POST') {
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 4');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 5');
    const deviceId = String(body.deviceId || '').toLowerCase();
    const token = String(body.deviceToken || '').toLowerCase();
    if (!/^d1-[0-9a-f]{32}$/.test(deviceId) || !/^[0-9a-f]{64}$/.test(token)) throw error(400, 'Некорректная идентичность устройства');
@@ -474,7 +498,7 @@ const server = http.createServer(async (req, res) => {
    attempts.set(ip, entry); if (++entry.count > PAIR_ATTEMPTS_PER_MIN) throw error(429, 'Слишком много попыток. Подождите минуту');
    prunePairs();
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 4');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 5');
    if (pairingDisabled()) throw error(403, 'Код истёк. Создайте новый код на главном устройстве');
    if (!safeEqual(String(body.code || '').replace(/\s/g, ''), pairing.code)) throw error(403, 'Неверный код подключения');
    const name = cleanName(body.name).slice(0, 40); if (!body.name?.trim()) throw error(400, 'Укажите имя устройства');
@@ -730,9 +754,12 @@ const server = http.createServer(async (req, res) => {
    if (!id || id.length > 80) throw error(400, 'Некорректное сообщение');
    const row = db.prepare('SELECT * FROM messages WHERE id=?').get(id);
    if (!row) throw error(404, 'Сообщение не найдено');
+   const chatId = row.chatId || 'legacy';
+   chatAccess(d, chatId);
    if (row.deletedAt) {
     const pending = db.prepare("SELECT id FROM files WHERE messageId=? AND state='deleting'").get(id);
-    return send(res, 200, { ok: true, id, chatId: 'legacy', revision: chatRow().revision, deletionRevision: chatRow().deletionRevision, freedBytes: 0, cleanupPending: !!pending });
+    const chat = chatRow(chatId);
+    return send(res, 200, { ok: true, id, chatId, revision: chat.revision, deletionRevision: chat.deletionRevision, freedBytes: 0, cleanupPending: !!pending });
    }
    if (row.deviceId !== d.id && !d.host) throw error(403, 'Удалить можно только своё сообщение');
    let file = null;
@@ -744,7 +771,8 @@ const server = http.createServer(async (req, res) => {
    try {
     db.prepare('UPDATE messages SET deletedAt=?,deletedBy=?,text=?,file=NULL WHERE id=?').run(now(), d.id, '', id);
     if (fileRow) db.prepare("UPDATE files SET state='deleting' WHERE id=?").run(fileRow.id);
-    revision = bumpDeletion();
+    db.prepare('DELETE FROM message_boxes WHERE messageId=?').run(id);
+    revision = bumpDeletion(chatId);
     db.exec('COMMIT');
    } catch (e) { db.exec('ROLLBACK'); throw e; }
    let cleanupPending = false;
@@ -753,8 +781,10 @@ const server = http.createServer(async (req, res) => {
     catch { cleanupPending = true; }
    }
    logEvent('message_deleted', id, address(peer));
-   broadcast('message_deleted', { id, chatId: 'legacy', revision, deletionRevision: chatRow().deletionRevision, freedBytes, deletedBy: d.id, cleanupPending });
-   return send(res, 200, { ok: true, id, chatId: 'legacy', revision, deletionRevision: chatRow().deletionRevision, freedBytes, cleanupPending });
+   const deletion = { id, chatId, revision, deletionRevision: chatRow(chatId).deletionRevision, freedBytes, deletedBy: d.id, cleanupPending };
+   if (chatId === 'legacy') broadcast('message_deleted', deletion);
+   else broadcastToDevices(membersOf(chatId), 'message_deleted', deletion);
+   return send(res, 200, { ok: true, id, chatId, revision, deletionRevision: chatRow(chatId).deletionRevision, freedBytes, cleanupPending });
   }
   if (route === '/api/chat/clear/preview' && req.method === 'GET') {
    if (!d.host) throw error(403, 'Очистка доступна на главном устройстве');
@@ -924,6 +954,7 @@ const server = http.createServer(async (req, res) => {
    }
    if (route.startsWith('/api/host/devices/') && req.method === 'DELETE') {
     const id = route.slice('/api/host/devices/'.length);
+    removeDeviceFromGroups(id);
     db.prepare('DELETE FROM devices WHERE id=? AND host=0').run(id);
     db.prepare('INSERT OR IGNORE INTO revoked_devices (id,revokedAt) VALUES (?,?)').run(id, now());
     db.prepare('DELETE FROM sessions WHERE deviceId=?').run(id);

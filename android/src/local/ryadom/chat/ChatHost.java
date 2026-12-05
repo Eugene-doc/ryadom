@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.5.1";static final int PROTOCOL=4;
+ static final String VERSION="0.6.0";static final int PROTOCOL=5;
  static final long MAX_FILE=512L*1024*1024;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
  final File directory,files,stateFile;final Assets assets;final List<String> addresses;final int port;
@@ -67,10 +67,12 @@ final class ChatHost implements AutoCloseable {
   if(!state.has("events"))state.put("events",new JSONArray());
   if(!state.has("operations"))state.put("operations",new JSONArray());
   if(!state.has("revoked"))state.put("revoked",new JSONArray());
-  if(!state.has("privateChats"))state.put("privateChats",new JSONArray());
-  if(!state.has("chatMembers"))state.put("chatMembers",new JSONArray());
+  if(!state.has("privateChats"))state.put("privateChats",new JSONArray());  if(!state.has("chatMembers"))state.put("chatMembers",new JSONArray());
+  if(!state.has("chatInvitations"))state.put("chatInvitations",new JSONArray());
+  if(!state.has("messageBoxes"))state.put("messageBoxes",new JSONArray());
   if(!state.has("deviceKeys"))state.put("deviceKeys",new JSONArray());
-  for(int i=0;i<state.getJSONArray("messages").length();i++){JSONObject message=state.getJSONArray("messages").getJSONObject(i);if(message.optString("chatId","").isEmpty())message.put("chatId","legacy");if(!message.has("encrypted"))message.put("encrypted",false);}
+  for(int i=0;i<state.getJSONArray("chatMembers").length();i++){JSONObject m=state.getJSONArray("chatMembers").getJSONObject(i);if(!m.has("joinedSeq"))m.put("joinedSeq",0);if(!m.has("joinOrder"))m.put("joinOrder",i+1);}
+  for(int i=0;i<state.getJSONArray("messages").length();i++){JSONObject message=state.getJSONArray("messages").getJSONObject(i);if(message.optString("chatId","").isEmpty())message.put("chatId","legacy");if(!message.has("encrypted"))message.put("encrypted",false);if(!message.has("membershipVersion"))message.put("membershipVersion",0);}
   for(int i=0;i<state.getJSONArray("files").length();i++){JSONObject file=state.getJSONArray("files").getJSONObject(i);if(file.optString("chatId","").isEmpty())file.put("chatId","legacy");if(!file.has("encrypted"))file.put("encrypted",false);}
   if(!state.has("seq"))state.put("seq",0);
   if(fresh){
@@ -272,17 +274,40 @@ final class ChatHost implements AutoCloseable {
   if(!member)throw new MiniHttp.Failure(403,"Нет доступа к чату");
  }
  private String privateChatId(String first,String second) throws Exception {String a=first,b=second;if(a.compareTo(b)>0){String t=a;a=b;b=t;}return "private-"+hash(a+":"+b).substring(0,24);}
+ private Set<String> membersOf(String chatId) throws Exception {
+  Set<String> ids=new LinkedHashSet<>();if("legacy".equals(chatId)){JSONArray all=state.getJSONArray("devices");for(int i=0;i<all.length();i++)ids.add(all.getJSONObject(i).optString("id"));return ids;}
+  JSONArray members=state.getJSONArray("chatMembers");for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chatId.equals(m.optString("chatId")))ids.add(m.optString("deviceId"));}return ids;
+ }
+ private void broadcastToDevices(Set<String> ids,String type,Object value){String data=eventData(type,value);long nowMs=System.currentTimeMillis();for(Stream stream:streams.values()){if(!ids.contains(stream.deviceId)||stream.closed)continue;if(stream.expires<=nowMs){closeStream(stream);continue;}if(!stream.queue.offer(data))closeStream(stream);}}
+ private JSONObject groupMessageFor(JSONObject row,String deviceId) throws Exception {JSONArray boxes=state.getJSONArray("messageBoxes");for(int i=0;i<boxes.length();i++){JSONObject box=boxes.getJSONObject(i);if(row.optString("id").equals(box.optString("messageId"))&&deviceId.equals(box.optString("deviceId"))){JSONObject copy=new JSONObject(row.toString());copy.put("text",box.optString("box")).put("envelope","group").put("encrypted",true);return copy;}}return null;}
+ private long nextSeq(String chatId) throws Exception {long seq=0;JSONArray all=state.getJSONArray("messages");for(int i=0;i<all.length();i++){JSONObject m=all.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&m.optLong("seq",0)>seq)seq=m.optLong("seq",0);}return seq;}
+ private int nextJoinOrder(String chatId) throws Exception {int order=0;JSONArray all=state.getJSONArray("chatMembers");for(int i=0;i<all.length();i++){JSONObject m=all.getJSONObject(i);if(chatId.equals(m.optString("chatId")))order=Math.max(order,m.optInt("joinOrder",0));}return order+1;}
+ private JSONObject invitationView(JSONObject invitation) throws Exception {JSONObject chat=chatFor(invitation.optString("chatId"));JSONObject inviter=find(state.getJSONArray("devices"),"id",invitation.optString("inviterDeviceId"));return new JSONObject(invitation.toString()).put("chat",chat==null?JSONObject.NULL:new JSONObject().put("id",chat.optString("id")).put("type",chat.optString("type")).put("title",chat.optString("title"))).put("inviter",inviter==null?JSONObject.NULL:new JSONObject().put("id",inviter.optString("id")).put("name",inviter.optString("name")));}
+ private boolean inviteeIdEquals(JSONObject invitation,String deviceId){return deviceId.equals(invitation.optString("inviteeDeviceId"));}
+ private JSONObject groupInvite(String chatId,JSONObject inviter,String inviteeId,String requestId) throws Exception {
+  JSONArray invitations=state.getJSONArray("chatInvitations");
+  for(int i=0;i<invitations.length();i++){JSONObject old=invitations.getJSONObject(i);if(chatId.equals(old.optString("chatId"))&&inviter.optString("id").equals(old.optString("inviterDeviceId"))&&requestId.equals(old.optString("requestId")))return old;}
+  for(int i=0;i<invitations.length();i++){JSONObject old=invitations.getJSONObject(i);if(chatId.equals(old.optString("chatId"))&&inviteeId.equals(old.optString("inviteeDeviceId"))&&"pending".equals(old.optString("status")))return old;}
+  final JSONObject invitation=new JSONObject().put("id",UUID.randomUUID().toString()).put("chatId",chatId).put("inviterDeviceId",inviter.optString("id")).put("inviteeDeviceId",inviteeId).put("status","pending").put("requestId",requestId).put("createdAt",now());
+  synchronized(this){change(next->next.getJSONArray("chatInvitations").put(invitation));}
+  return invitation;
+ }
+ private void removeDeviceFromGroups(String removedDevice) throws Exception {
+  List<String> groups=new ArrayList<>();JSONArray chats=state.getJSONArray("privateChats");JSONArray members=state.getJSONArray("chatMembers");
+  for(int i=0;i<chats.length();i++){JSONObject chat=chats.getJSONObject(i);if(!"group".equals(chat.optString("type")))continue;boolean member=false;for(int j=0;j<members.length();j++){JSONObject m=members.getJSONObject(j);if(chat.optString("id").equals(m.optString("chatId"))&&removedDevice.equals(m.optString("deviceId"))){member=true;break;}}if(member)groups.add(chat.optString("id"));}
+  for(final String chatId:groups){Set<String> remaining=membersOf(chatId);remaining.remove(removedDevice);synchronized(this){change(next->{JSONArray ms=next.getJSONArray("chatMembers");for(int i=ms.length()-1;i>=0;i--){JSONObject m=ms.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&removedDevice.equals(m.optString("deviceId")))ms.remove(i);}JSONArray invs=next.getJSONArray("chatInvitations");for(int i=invs.length()-1;i>=0;i--){JSONObject inv=invs.getJSONObject(i);if(chatId.equals(inv.optString("chatId"))&&"pending".equals(inv.optString("status"))&&(removedDevice.equals(inv.optString("inviterDeviceId"))||removedDevice.equals(inv.optString("inviteeDeviceId"))))invs.remove(i);}if(remaining.isEmpty()){JSONArray allMessages=next.getJSONArray("messages");Set<String> removedMessages=new HashSet<>();for(int i=allMessages.length()-1;i>=0;i--){JSONObject message=allMessages.getJSONObject(i);if(chatId.equals(message.optString("chatId"))){removedMessages.add(message.optString("id"));allMessages.remove(i);}}JSONArray boxes=next.getJSONArray("messageBoxes");for(int i=boxes.length()-1;i>=0;i--)if(removedMessages.contains(boxes.getJSONObject(i).optString("messageId")))boxes.remove(i);JSONArray allChats=next.getJSONArray("privateChats");for(int i=allChats.length()-1;i>=0;i--)if(chatId.equals(allChats.getJSONObject(i).optString("id")))allChats.remove(i);}else{JSONObject chat=find(next.getJSONArray("privateChats"),"id",chatId);if(chat!=null){chat.put("membershipVersion",chat.optInt("membershipVersion",0)+1).put("revision",chat.optLong("revision",0)+1);if(removedDevice.equals(chat.optString("ownerDeviceId"))){JSONObject first=null;for(int i=0;i<ms.length();i++){JSONObject m=ms.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&(first==null||m.optInt("joinOrder",0)<first.optInt("joinOrder",0)))first=m;}if(first!=null)chat.put("ownerDeviceId",first.optString("deviceId"));}}}});}if(!remaining.isEmpty())broadcastToDevices(remaining,"chat_member_left",new JSONObject().put("chatId",chatId).put("deviceId",removedDevice));}
+ }
  private JSONArray chatsFor(JSONObject device) throws Exception {
   JSONArray result=new JSONArray();JSONArray privateChats=state.getJSONArray("privateChats");JSONArray members=state.getJSONArray("chatMembers");JSONArray allMessages=state.getJSONArray("messages");
   for(int c=-1;c<privateChats.length();c++){
    JSONObject chat;boolean legacy=c<0;
    if(legacy)chat=state.getJSONObject("chat");else chat=privateChats.getJSONObject(c);
    if(!legacy){boolean member=false;for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chat.optString("id").equals(m.optString("chatId"))&&device.getString("id").equals(m.optString("deviceId"))){member=true;break;}}if(!member)continue;}
-   JSONObject last=null;int unread=0;long lastRead=0;
-   for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chat.optString("id").equals(m.optString("chatId"))&&device.getString("id").equals(m.optString("deviceId")))lastRead=m.optLong("lastReadSeq",0);}
-   for(int i=0;i<allMessages.length();i++){JSONObject m=allMessages.getJSONObject(i);if(!chat.optString("id").equals(m.optString("chatId"))||!m.optString("deletedAt").isEmpty())continue;if(last==null||m.optLong("seq",0)>last.optLong("seq",0))last=m;if(!legacy&&!device.getString("id").equals(m.optString("deviceId"))&&m.optLong("seq",0)>lastRead)unread++;}
+   JSONObject last=null;int unread=0;long lastRead=0;long joinedSeq=0;boolean group="group".equals(chat.optString("type"));
+   for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chat.optString("id").equals(m.optString("chatId"))&&device.getString("id").equals(m.optString("deviceId"))){lastRead=m.optLong("lastReadSeq",0);joinedSeq=m.optLong("joinedSeq",0);}}
+   for(int i=0;i<allMessages.length();i++){JSONObject m=allMessages.getJSONObject(i);if(!chat.optString("id").equals(m.optString("chatId"))||!m.optString("deletedAt").isEmpty())continue;if(group&&m.optLong("seq",0)<=joinedSeq)continue;if(last==null||m.optLong("seq",0)>last.optLong("seq",0))last=m;if(!legacy&&!device.getString("id").equals(m.optString("deviceId"))&&m.optLong("seq",0)>lastRead)unread++;}
    JSONArray memberList=new JSONArray();for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(!chat.optString("id").equals(m.optString("chatId")))continue;JSONObject d=find(state.getJSONArray("devices"),"id",m.optString("deviceId"));if(d!=null)memberList.put(new JSONObject().put("id",d.optString("id")).put("name",d.optString("name")));}
-   JSONObject summary=new JSONObject().put("id",chat.optString("id")).put("type",legacy?"legacy":"private").put("title",chat.optString("title")).put("sessionId",chat.optString("sessionId")).put("revision",chat.optLong("revision",0)).put("epoch",chat.optLong("epoch",0)).put("unread",unread).put("members",memberList);
+   JSONObject summary=new JSONObject().put("id",chat.optString("id")).put("type",legacy?"legacy":chat.optString("type","private")).put("title",chat.optString("title")).put("ownerDeviceId",chat.optString("ownerDeviceId")).put("membershipVersion",chat.optInt("membershipVersion",0)).put("sessionId",chat.optString("sessionId")).put("revision",chat.optLong("revision",0)).put("epoch",chat.optLong("epoch",0)).put("unread",unread).put("members",memberList);
    if(last!=null)summary.put("last",new JSONObject().put("id",last.optString("id")).put("deviceId",last.optString("deviceId")).put("text",last.optBoolean("encrypted")?"":last.optString("text")).put("encrypted",last.optBoolean("encrypted")).put("created",last.optString("created")).put("seq",last.optLong("seq")));
    result.put(summary);
   }
@@ -328,7 +353,7 @@ final class ChatHost implements AutoCloseable {
    if(file!=null&&find(state.getJSONArray("devices"),"id",device.getString("id"))==null)throw new MiniHttp.Failure(401,"Доступ устройства отозван");
    JSONObject chat=chatFor(chatId);long revision=(chat==null?0:chat.optLong("revision",0))+1;
    if(file!=null)file.put("chatId",chatId).put("state","ready");
-   message=new JSONObject().put("seq",state.getLong("seq")+1).put("id",UUID.randomUUID().toString()).put("deviceId",device.getString("id")).put("deviceName",device.getString("name")).put("text",text).put("file",file==null?JSONObject.NULL:file).put("created",now()).put("requestId",requestId).put("chatId",chatId).put("encrypted",encrypted).put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("revision",revision).put("epoch",chat==null?0:chat.optLong("epoch",0));
+   message=new JSONObject().put("seq",state.getLong("seq")+1).put("id",UUID.randomUUID().toString()).put("deviceId",device.getString("id")).put("deviceName",device.getString("name")).put("text",text).put("file",file==null?JSONObject.NULL:file).put("created",now()).put("requestId",requestId).put("chatId",chatId).put("encrypted",encrypted).put("membershipVersion",chat==null?0:chat.optInt("membershipVersion",0)).put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("revision",revision).put("epoch",chat==null?0:chat.optLong("epoch",0));
    if(file!=null)file.put("messageId",message.getString("id"));
    final JSONObject created=message;
    change(next->{
@@ -338,7 +363,7 @@ final class ChatHost implements AutoCloseable {
     JSONObject nextChat=chatForFrom(next,chatId);if(nextChat!=null)nextChat.put("revision",revision);
    });
   }
-  broadcast("message",message,false);
+  if("legacy".equals(chatId))broadcast("message",message,false);else broadcastToDevices(membersOf(chatId),"message",message);
   return message;
  }
  private synchronized void importTrustRoster() {
@@ -365,7 +390,7 @@ final class ChatHost implements AutoCloseable {
   final long[] term=new long[1];
   change(next->{
    JSONObject chat=next.getJSONObject("chat");term[0]=chat.optLong("term",0)+1;
-   next.put("messages",new JSONArray()).put("files",new JSONArray()).put("operations",new JSONArray()).put("privateChats",new JSONArray()).put("chatMembers",new JSONArray()).put("deviceKeys",new JSONArray());
+   next.put("messages",new JSONArray()).put("files",new JSONArray()).put("operations",new JSONArray()).put("privateChats",new JSONArray()).put("chatMembers",new JSONArray()).put("chatInvitations",new JSONArray()).put("messageBoxes",new JSONArray()).put("deviceKeys",new JSONArray());
    chat.put("sessionId",sessionId).put("term",term[0]).put("hostDeviceId",hostId.isEmpty()?host.getString("id"):hostId).put("revision",0).put("deletionRevision",0).put("epoch",0);
   });
   File[] local=files.listFiles();boolean pending=false;if(local!=null)for(File file:local)try{if(!file.delete()&&file.exists())pending=true;}catch(Exception ignored){pending=true;}
@@ -377,7 +402,7 @@ final class ChatHost implements AutoCloseable {
   if(sessionEnding)return;sessionEnding=true;
   try{broadcast("session_ending",new JSONObject().put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("reason","shutdown"),false);}catch(Exception ignored){}
   for(MiniHttp.Request pending:new ArrayList<>(uploadRequests.values()))try{pending.close();}catch(Exception ignored){}
-  try{change(next->{next.put("messages",new JSONArray()).put("files",new JSONArray()).put("operations",new JSONArray()).put("privateChats",new JSONArray()).put("chatMembers",new JSONArray()).put("deviceKeys",new JSONArray());JSONObject chat=next.getJSONObject("chat");chat.put("revision",0).put("deletionRevision",0).put("epoch",0);});}catch(Exception ignored){}
+  try{change(next->{next.put("messages",new JSONArray()).put("files",new JSONArray()).put("operations",new JSONArray()).put("privateChats",new JSONArray()).put("chatMembers",new JSONArray()).put("chatInvitations",new JSONArray()).put("messageBoxes",new JSONArray()).put("deviceKeys",new JSONArray());JSONObject chat=next.getJSONObject("chat");chat.put("revision",0).put("deletionRevision",0).put("epoch",0);});}catch(Exception ignored){}
   File[] local=files.listFiles();if(local!=null)for(File file:local)try{file.delete();}catch(Exception ignored){}
   try{new File(directory,"runtime.json").delete();}catch(Exception ignored){}
  }
@@ -428,7 +453,7 @@ final class ChatHost implements AutoCloseable {
   }
   if(route.equals("/api/auth")&&request.method.equals("POST")){
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 4");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 5");
    String requestedId=body.optString("deviceId","").toLowerCase(Locale.ROOT),requestedToken=body.optString("deviceToken","").toLowerCase(Locale.ROOT);
    if(!requestedId.matches("d1-[0-9a-f]{32}")||!requestedToken.matches("[0-9a-f]{64}"))throw new MiniHttp.Failure(400,"Некорректная идентичность устройства");
    JSONObject device;String raw;
@@ -439,7 +464,7 @@ final class ChatHost implements AutoCloseable {
   if(route.equals("/api/pair")&&request.method.equals("POST")){
    synchronized(this){long[] attempt=attempts.get(remote);long nowMs=System.currentTimeMillis();if(attempt==null||attempt[1]<nowMs){attempt=new long[]{0,nowMs+60000};attempts.put(remote,attempt);}if(++attempt[0]>pairAttempts)throw new MiniHttp.Failure(429,"Слишком много попыток. Подождите минуту");}
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 4");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 5");
    final String requestId;final String deviceName,finalDeviceId,finalTokenHash;
    synchronized(this){
     prunePairs();
@@ -492,12 +517,52 @@ final class ChatHost implements AutoCloseable {
   }
   if(route.equals("/api/chats")&&request.method.equals("GET")){request.json(200,new JSONObject().put("chats",chatsFor(device)).toString());return;}
   if(route.equals("/api/chats")&&request.method.equals("POST")){
-   JSONObject body=body(request);if(!body.optString("type").equals("private"))throw new MiniHttp.Failure(400,"Пока поддерживаются только личные чаты");
+   JSONObject body=body(request);
+   if("group".equals(body.optString("type"))){
+    String title=body.optString("title","").trim();if(title.isEmpty())throw new MiniHttp.Failure(400,"Введите название группы");if(title.length()>80)title=title.substring(0,80);
+    String requestId=body.optString("requestId",UUID.randomUUID().toString());JSONObject existing=find(state.getJSONArray("privateChats"),"creationRequestId",requestId);if(existing!=null){JSONObject summary=null;JSONArray list=chatsFor(device);for(int i=0;i<list.length();i++){if(existing.optString("id").equals(list.getJSONObject(i).optString("id")))summary=list.getJSONObject(i);}request.json(201,new JSONObject().put("chat",summary).put("invitations",new JSONArray()).toString());return;}
+    JSONArray raw=body.optJSONArray("inviteeDeviceIds");LinkedHashSet<String> invitees=new LinkedHashSet<>();if(raw!=null)for(int i=0;i<raw.length();i++){String id=raw.optString(i,"");if(!id.isEmpty()&&!id.equals(deviceId))invitees.add(id);}
+    if(invitees.size()<1||invitees.size()>9)throw new MiniHttp.Failure(400,"В группу нужно пригласить от 1 до 9 устройств");
+    for(String invitee:invitees)if(find(state.getJSONArray("devices"),"id",invitee)==null)throw new MiniHttp.Failure(404,"Устройство не найдено");
+    final String id="group-"+UUID.randomUUID().toString().replace("-","").substring(0,24);final JSONObject created=new JSONObject().put("id",id).put("type","group").put("title",title).put("ownerDeviceId",deviceId).put("created",now()).put("revision",0).put("deletionRevision",0).put("epoch",0).put("membershipVersion",1).put("creationRequestId",requestId).put("sessionId",state.getJSONObject("chat").optString("sessionId"));
+    synchronized(this){change(next->{next.getJSONArray("privateChats").put(created);next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",id).put("deviceId",deviceId).put("joinedAt",now()).put("lastReadSeq",0).put("joinedSeq",0).put("joinOrder",1));});}
+    JSONArray invitations=new JSONArray();for(String invitee:invitees){JSONObject inv=groupInvite(id,device,invitee,requestId+":"+invitee);invitations.put(invitationView(inv));broadcastToDevices(new LinkedHashSet<>(Collections.singleton(invitee)),"chat_invitation",invitationView(inv));}
+    JSONObject summary=null;JSONArray list=chatsFor(device);for(int i=0;i<list.length();i++){if(id.equals(list.getJSONObject(i).optString("id")))summary=list.getJSONObject(i);}
+    request.json(201,new JSONObject().put("chat",summary).put("invitations",invitations).toString());return;
+   }
+   if(!body.optString("type").equals("private"))throw new MiniHttp.Failure(400,"Пока поддерживаются только личные и групповые чаты");
    String peerId=body.optString("peerDeviceId","");if(peerId.isEmpty()||peerId.equals(deviceId))throw new MiniHttp.Failure(400,"Выберите другое устройство");
    JSONObject peer=find(state.getJSONArray("devices"),"id",peerId);if(peer==null)throw new MiniHttp.Failure(404,"Устройство не найдено");
    final String id=privateChatId(deviceId,peerId);JSONObject summary=null;
-   synchronized(this){JSONObject existing=find(state.getJSONArray("privateChats"),"id",id);if(existing==null){final JSONObject created=new JSONObject().put("id",id).put("type","private").put("title",peer.optString("name")).put("created",now()).put("revision",0).put("deletionRevision",0).put("epoch",0).put("sessionId",state.getJSONObject("chat").optString("sessionId"));change(next->{next.getJSONArray("privateChats").put(created);next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",id).put("deviceId",deviceId).put("joinedAt",now()).put("lastReadSeq",0));next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",id).put("deviceId",peerId).put("joinedAt",now()).put("lastReadSeq",0));});}JSONArray list=chatsFor(device);for(int i=0;i<list.length();i++){JSONObject c=list.getJSONObject(i);if(id.equals(c.optString("id"))){summary=c;break;}}}
+   synchronized(this){JSONObject existing=find(state.getJSONArray("privateChats"),"id",id);if(existing==null){final JSONObject created=new JSONObject().put("id",id).put("type","private").put("title",peer.optString("name")).put("created",now()).put("revision",0).put("deletionRevision",0).put("epoch",0).put("sessionId",state.getJSONObject("chat").optString("sessionId"));change(next->{next.getJSONArray("privateChats").put(created);next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",id).put("deviceId",deviceId).put("joinedAt",now()).put("lastReadSeq",0).put("joinedSeq",0).put("joinOrder",1));next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",id).put("deviceId",peerId).put("joinedAt",now()).put("lastReadSeq",0).put("joinedSeq",0).put("joinOrder",2));});}JSONArray list=chatsFor(device);for(int i=0;i<list.length();i++){JSONObject c=list.getJSONObject(i);if(id.equals(c.optString("id"))){summary=c;break;}}}
    request.json(201,new JSONObject().put("chat",summary).toString());return;
+  }
+  if(route.equals("/api/invitations")&&request.method.equals("GET")){
+   JSONArray result=new JSONArray();JSONArray invitations=state.getJSONArray("chatInvitations");for(int i=0;i<invitations.length();i++){JSONObject inv=invitations.getJSONObject(i);if(inviteeIdEquals(inv,deviceId)&&"pending".equals(inv.optString("status")))result.put(invitationView(inv));}
+   request.json(200,new JSONObject().put("invitations",result).toString());return;
+  }
+  if(route.startsWith("/api/chats/")&&route.endsWith("/members")&&request.method.equals("GET")){
+   String chatId=route.substring("/api/chats/".length(),route.length()-"/members".length());requireChat(device,chatId);JSONObject chat=chatFor(chatId);JSONArray list=new JSONArray();JSONArray members=state.getJSONArray("chatMembers");for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(!chatId.equals(m.optString("chatId")))continue;JSONObject d=find(state.getJSONArray("devices"),"id",m.optString("deviceId"));if(d!=null)list.put(new JSONObject().put("id",d.optString("id")).put("name",d.optString("name")));}
+   request.json(200,new JSONObject().put("members",list).put("ownerDeviceId",chat==null?"":chat.optString("ownerDeviceId")).put("membershipVersion",chat==null?0:chat.optInt("membershipVersion",0)).toString());return;
+  }
+  if(route.startsWith("/api/chats/")&&route.endsWith("/invitations")&&request.method.equals("POST")){
+   String chatId=route.substring("/api/chats/".length(),route.length()-"/invitations".length());JSONObject chat=chatFor(chatId);requireChat(device,chatId);if(chat==null||!"group".equals(chat.optString("type")))throw new MiniHttp.Failure(400,"Приглашения доступны только в группах");
+   JSONObject body=body(request);JSONArray raw=body.optJSONArray("inviteeDeviceIds");LinkedHashSet<String> ids=new LinkedHashSet<>();if(raw!=null)for(int i=0;i<raw.length();i++){String id=raw.optString(i,"");if(!id.isEmpty()&&!id.equals(deviceId))ids.add(id);}
+   if(ids.isEmpty())throw new MiniHttp.Failure(400,"Выберите хотя бы одно устройство");int current=membersOf(chatId).size();int pending=0;JSONArray allInv=state.getJSONArray("chatInvitations");for(int i=0;i<allInv.length();i++){JSONObject inv=allInv.getJSONObject(i);if(chatId.equals(inv.optString("chatId"))&&"pending".equals(inv.optString("status")))pending++;}if(current+pending+ids.size()>10)throw new MiniHttp.Failure(400,"В группе может быть не больше 10 устройств");
+   String requestId=body.optString("requestId",UUID.randomUUID().toString());JSONArray result=new JSONArray();for(String invitee:ids){if(membersOf(chatId).contains(invitee))continue;if(find(state.getJSONArray("devices"),"id",invitee)==null)throw new MiniHttp.Failure(404,"Устройство не найдено");JSONObject inv=groupInvite(chatId,device,invitee,requestId+":"+invitee);result.put(invitationView(inv));broadcastToDevices(new LinkedHashSet<>(Collections.singleton(invitee)),"chat_invitation",invitationView(inv));}
+   request.json(200,new JSONObject().put("invitations",result).toString());return;
+  }
+  if(route.startsWith("/api/invitations/")&&route.endsWith("/respond")&&request.method.equals("POST")){
+   String invitationId=route.substring("/api/invitations/".length(),route.length()-"/respond".length());JSONObject invitation=find(state.getJSONArray("chatInvitations"),"id",invitationId);if(invitation==null||!inviteeIdEquals(invitation,deviceId))throw new MiniHttp.Failure(404,"Приглашение не найдено");JSONObject body=body(request);String decision="reject".equals(body.optString("decision"))?"reject":"accept";String status=invitation.optString("status");if("accepted".equals(status)&&"accept".equals(decision)||"rejected".equals(status)&&"reject".equals(decision)){request.json(200,new JSONObject().put("ok",true).put("chatId",invitation.optString("chatId")).toString());return;}if(!"pending".equals(status))throw new MiniHttp.Failure(409,"Приглашение уже обработано");
+   if("reject".equals(decision)){synchronized(this){change(next->{JSONObject inv=find(next.getJSONArray("chatInvitations"),"id",invitationId);inv.put("status","rejected").put("respondedAt",now());});}request.json(200,new JSONObject().put("ok",true).put("chatId",invitation.optString("chatId")).toString());return;}
+   if(find(state.getJSONArray("deviceKeys"),"deviceId",deviceId)==null)throw new MiniHttp.Failure(409,"Сначала отправьте E2E-ключ устройства");
+   String chatId=invitation.optString("chatId");long joined=nextSeq(chatId);synchronized(this){change(next->{next.getJSONArray("chatMembers").put(new JSONObject().put("chatId",chatId).put("deviceId",deviceId).put("joinedAt",now()).put("lastReadSeq",joined).put("joinedSeq",joined).put("joinOrder",nextJoinOrder(chatId)));JSONObject inv=find(next.getJSONArray("chatInvitations"),"id",invitationId);inv.put("status","accepted").put("respondedAt",now());JSONObject chat=find(next.getJSONArray("privateChats"),"id",chatId);if(chat!=null)chat.put("membershipVersion",chat.optInt("membershipVersion",0)+1).put("revision",chat.optLong("revision",0)+1);});}
+   broadcastToDevices(membersOf(chatId),"chat_member_joined",new JSONObject().put("chatId",chatId).put("deviceId",deviceId));JSONObject summary=null;JSONArray list=chatsFor(device);for(int i=0;i<list.length();i++){if(chatId.equals(list.getJSONObject(i).optString("id")))summary=list.getJSONObject(i);}request.json(200,new JSONObject().put("ok",true).put("chat",summary).toString());return;
+  }
+  if(route.startsWith("/api/chats/")&&route.endsWith("/leave")&&request.method.equals("POST")){
+   final String chatId=route.substring("/api/chats/".length(),route.length()-"/leave".length());JSONObject chat=chatFor(chatId);requireChat(device,chatId);if(chat==null||!"group".equals(chat.optString("type")))throw new MiniHttp.Failure(400,"Выйти можно только из группы");Set<String> remaining=membersOf(chatId);remaining.remove(deviceId);
+   synchronized(this){change(next->{JSONArray members=next.getJSONArray("chatMembers");for(int i=members.length()-1;i>=0;i--){JSONObject m=members.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&deviceId.equals(m.optString("deviceId")))members.remove(i);}JSONArray invs=next.getJSONArray("chatInvitations");for(int i=invs.length()-1;i>=0;i--){JSONObject inv=invs.getJSONObject(i);if(chatId.equals(inv.optString("chatId"))&&deviceId.equals(inv.optString("inviterDeviceId"))&&"pending".equals(inv.optString("status")))invs.remove(i);}if(remaining.isEmpty()){JSONArray messages=next.getJSONArray("messages");Set<String> gone=new HashSet<>();for(int i=messages.length()-1;i>=0;i--){JSONObject message=messages.getJSONObject(i);if(chatId.equals(message.optString("chatId"))){gone.add(message.optString("id"));messages.remove(i);}}JSONArray chats=next.getJSONArray("privateChats");for(int i=chats.length()-1;i>=0;i--)if(chatId.equals(chats.getJSONObject(i).optString("id")))chats.remove(i);JSONArray boxes=next.getJSONArray("messageBoxes");for(int i=boxes.length()-1;i>=0;i--)if(gone.contains(boxes.getJSONObject(i).optString("messageId")))boxes.remove(i);}else{JSONObject current=find(next.getJSONArray("privateChats"),"id",chatId);if(current!=null){current.put("membershipVersion",current.optInt("membershipVersion",0)+1).put("revision",current.optLong("revision",0)+1);if(deviceId.equals(current.optString("ownerDeviceId"))){JSONObject first=null;for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&(first==null||m.optInt("joinOrder",0)<first.optInt("joinOrder",0)))first=m;}if(first!=null)current.put("ownerDeviceId",first.optString("deviceId"));}}}});}
+   broadcastToDevices(remaining,"chat_member_left",new JSONObject().put("chatId",chatId).put("deviceId",deviceId));request.json(200,new JSONObject().put("ok",true).put("chatId",chatId).toString());return;
   }
   if(route.startsWith("/api/chats/")&&route.endsWith("/read")&&request.method.equals("POST")){
    final String chatId=route.substring("/api/chats/".length(),route.length()-"/read".length());requireChat(device,chatId);JSONObject body=body(request);final long seq=Math.max(0,body.optLong("seq",0));
@@ -507,7 +572,8 @@ final class ChatHost implements AutoCloseable {
   if(route.equals("/api/keys")&&request.method.equals("POST")){
    JSONObject body=body(request);String publicKey=body.optString("publicKey","");String algorithm=body.optString("algorithm","ECDH-P256");
    if(publicKey.length()<20||publicKey.length()>4096)throw new MiniHttp.Failure(400,"Некорректный публичный ключ");
-   synchronized(this){change(next->{JSONArray keys=next.getJSONArray("deviceKeys");for(int i=keys.length()-1;i>=0;i--){if(deviceId.equals(keys.getJSONObject(i).optString("deviceId")))keys.remove(i);}keys.put(new JSONObject().put("deviceId",deviceId).put("publicKey",publicKey).put("algorithm",algorithm).put("createdAt",now()));});}
+   JSONObject existing=find(state.getJSONArray("deviceKeys"),"deviceId",deviceId);if(existing!=null){if(!publicKey.equals(existing.optString("publicKey")))throw new MiniHttp.Failure(409,"Публичный ключ устройства уже зарегистрирован");request.json(200,"{\"ok\":true,\"unchanged\":true}");return;}
+   synchronized(this){change(next->{next.getJSONArray("deviceKeys").put(new JSONObject().put("deviceId",deviceId).put("publicKey",publicKey).put("algorithm",algorithm).put("createdAt",now()));});}
    request.json(200,"{\"ok\":true}");return;
   }
   if(route.equals("/api/keys")&&request.method.equals("GET")){
@@ -531,20 +597,33 @@ final class ChatHost implements AutoCloseable {
    request.json(200,result.toString());return;
   }
   if(route.equals("/api/messages")&&request.method.equals("GET")){
-   String chatId=request.parameter("chatId");if(chatId.isEmpty())chatId="legacy";requireChat(device,chatId);
+   String chatId=request.parameter("chatId");if(chatId.isEmpty())chatId="legacy";requireChat(device,chatId);JSONObject chat=chatFor(chatId);boolean group=chat!=null&&"group".equals(chat.optString("type"));
+   long joined=0;if(group){JSONArray members=state.getJSONArray("chatMembers");for(int i=0;i<members.length();i++){JSONObject m=members.getJSONObject(i);if(chatId.equals(m.optString("chatId"))&&deviceId.equals(m.optString("deviceId")))joined=m.optLong("joinedSeq",0);}}
    JSONArray result=new JSONArray();long cursor;boolean after=!request.parameter("after").isEmpty();
    try{cursor=Long.parseLong(request.parameter(after?"after":"before"));}catch(Exception e){cursor=after?0:Long.MAX_VALUE;}
    synchronized(this){
     JSONArray all=state.getJSONArray("messages");List<JSONObject> selected=new ArrayList<>();
-    for(int i=0;i<all.length();i++){JSONObject message=all.getJSONObject(i);if(!message.optString("deletedAt").isEmpty())continue;if(!chatId.equals(message.optString("chatId","legacy")))continue;if(after?message.getLong("seq")>cursor:message.getLong("seq")<cursor)selected.add(message);}
+    for(int i=0;i<all.length();i++){JSONObject message=all.getJSONObject(i);if(!message.optString("deletedAt").isEmpty())continue;if(!chatId.equals(message.optString("chatId","legacy")))continue;if(group&&message.optLong("seq",0)<=joined)continue;if(after?message.getLong("seq")>cursor:message.getLong("seq")<cursor)selected.add(message);}
     int start=after?0:Math.max(0,selected.size()-100);
-    for(int i=start;i<Math.min(selected.size(),start+100);i++)result.put(selected.get(i));
+    for(int i=start;i<Math.min(selected.size(),start+100);i++){JSONObject selectedMessage=selected.get(i);if(group){JSONObject boxed=groupMessageFor(selectedMessage,deviceId);if(boxed!=null)result.put(boxed);}else result.put(selectedMessage);}
    }
    request.json(200,result.toString());return;
   }
   if(route.equals("/api/messages")&&request.method.equals("POST")){
    if(!allowRate(deviceId,"msg",msgPerMin))throw new MiniHttp.Failure(429,"Слишком часто. Подождите минуту");
-   JSONObject body=body(request);String text=body.optString("text").trim();String chatId=body.optString("chatId","legacy");boolean encrypted=body.optBoolean("encrypted",false);requireChat(device,chatId);
+   JSONObject body=body(request);String text=body.optString("text").trim();String chatId=body.optString("chatId","legacy");boolean encrypted=body.optBoolean("encrypted",false);requireChat(device,chatId);JSONObject chat=chatFor(chatId);
+   if(chat!=null&&"group".equals(chat.optString("type"))){
+    if(!encrypted)throw new MiniHttp.Failure(400,"Групповые сообщения должны быть зашифрованы");JSONObject envelope;try{envelope=new JSONObject(text);}catch(Exception e){throw new MiniHttp.Failure(400,"Некорректный group-envelope");}
+    if(envelope.optInt("v",0)!=2||envelope.optJSONArray("boxes")==null)throw new MiniHttp.Failure(400,"Некорректный group-envelope");
+    if(envelope.optInt("membershipVersion",-1)!=chat.optInt("membershipVersion",0))throw new MiniHttp.Failure(409,"Состав группы изменился. Повторите отправку");
+    Set<String> members=membersOf(chatId);JSONArray boxes=envelope.getJSONArray("boxes");if(boxes.length()!=members.size())throw new MiniHttp.Failure(400,"Нужен ровно один box на каждого участника");
+    Set<String> seen=new HashSet<>();for(int i=0;i<boxes.length();i++){JSONObject box=boxes.getJSONObject(i);String recipient=box.optString("recipientDeviceId");if(!members.contains(recipient)||seen.contains(recipient)||box.optString("iv").isEmpty()||box.optString("data").isEmpty())throw new MiniHttp.Failure(400,"Некорректный получатель box");seen.add(recipient);}
+    String requestId=body.optString("requestId","");if(requestId.isEmpty())requestId=UUID.randomUUID().toString();
+    JSONObject old=find(state.getJSONArray("messages"),"requestId",requestId);if(old!=null){if(!deviceId.equals(old.optString("deviceId"))||!chatId.equals(old.optString("chatId")))throw new MiniHttp.Failure(409,"Повторите отправку");request.json(200,groupMessageFor(old,deviceId).toString());return;}
+    final JSONObject created=new JSONObject().put("seq",state.getLong("seq")+1).put("id",UUID.randomUUID().toString()).put("deviceId",deviceId).put("deviceName",device.optString("name")).put("text","").put("file",JSONObject.NULL).put("created",now()).put("requestId",requestId).put("chatId",chatId).put("encrypted",true).put("membershipVersion",chat.optInt("membershipVersion",0)).put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("revision",chat.optLong("revision",0)+1).put("epoch",chat.optLong("epoch",0));
+    synchronized(this){change(next->{next.put("seq",created.getLong("seq"));next.getJSONArray("messages").put(created);JSONObject nextChat=chatForFrom(next,chatId);if(nextChat!=null)nextChat.put("revision",created.getLong("revision"));JSONArray stored=next.getJSONArray("messageBoxes");for(int i=0;i<boxes.length();i++){JSONObject box=boxes.getJSONObject(i);stored.put(new JSONObject().put("messageId",created.optString("id")).put("deviceId",box.optString("recipientDeviceId")).put("box",new JSONObject().put("v",2).put("iv",box.optString("iv")).put("data",box.optString("data")).toString()));}});}
+    for(String member:members){JSONObject own=groupMessageFor(created,member);if(own!=null)broadcastToDevices(new LinkedHashSet<>(Collections.singleton(member)),"message",own);}request.json(201,groupMessageFor(created,deviceId).toString());return;
+   }
    int limit=encrypted?64000:12000;if(text.isEmpty()||text.length()>limit)throw new MiniHttp.Failure(400,"Сообщение должно содержать от 1 до "+limit+" символов");
    String requestId=body.optString("requestId","");if(requestId.isEmpty())requestId=UUID.randomUUID().toString();
    request.json(201,addMessage(device,text,null,requestId.substring(0,Math.min(80,requestId.length())),chatId,encrypted).toString());return;
@@ -557,16 +636,18 @@ final class ChatHost implements AutoCloseable {
     if(row!=null){JSONObject file=row.optJSONObject("file");if(file!=null)fileRow=find(state.getJSONArray("files"),"id",file.optString("id"));}
    }
    if(row==null)throw new MiniHttp.Failure(404,"Сообщение не найдено");
-   if(!row.optString("deletedAt").isEmpty()){JSONObject chat;JSONObject pending; synchronized(this){chat=state.getJSONObject("chat");pending=null;JSONArray fileArray=state.getJSONArray("files");for(int i=0;i<fileArray.length();i++)if(id.equals(fileArray.getJSONObject(i).optString("messageId"))&&"deleting".equals(fileArray.getJSONObject(i).optString("state")))pending=fileArray.getJSONObject(i);}request.json(200,new JSONObject().put("ok",true).put("id",id).put("chatId","legacy").put("revision",chat.optLong("revision",0)).put("deletionRevision",chat.optLong("deletionRevision",0)).put("freedBytes",0).put("cleanupPending",pending!=null).toString());return;}
+   String rowChatId=row.optString("chatId","legacy");requireChat(device,rowChatId);
+   if(!row.optString("deletedAt").isEmpty()){JSONObject chat;JSONObject pending; synchronized(this){chat=chatFor(rowChatId);pending=null;JSONArray fileArray=state.getJSONArray("files");for(int i=0;i<fileArray.length();i++)if(id.equals(fileArray.getJSONObject(i).optString("messageId"))&&"deleting".equals(fileArray.getJSONObject(i).optString("state")))pending=fileArray.getJSONObject(i);}request.json(200,new JSONObject().put("ok",true).put("id",id).put("chatId",rowChatId).put("revision",chat==null?0:chat.optLong("revision",0)).put("deletionRevision",chat==null?0:chat.optLong("deletionRevision",0)).put("freedBytes",0).put("cleanupPending",pending!=null).toString());return;}
    if(!row.optString("deviceId").equals(deviceId)&&!device.optBoolean("host"))throw new MiniHttp.Failure(403,"Удалить можно только своё сообщение");
    long freedBytes=0;
-   final JSONObject selectedFile=fileRow;final long[] revision=new long[1];final long[] deletionRevision=new long[1];
+   final JSONObject selectedFile=fileRow;final long[] revision=new long[1];final long[] deletionRevision=new long[1];final String deletedChatId=rowChatId;
    synchronized(this){
     change(next->{
      JSONObject current=find(next.getJSONArray("messages"),"id",id);
      current.put("deletedAt",now()).put("deletedBy",deviceId).put("text","").put("file",JSONObject.NULL);
+     JSONArray boxes=next.getJSONArray("messageBoxes");for(int i=boxes.length()-1;i>=0;i--)if(id.equals(boxes.getJSONObject(i).optString("messageId")))boxes.remove(i);
      if(selectedFile!=null){JSONObject file=find(next.getJSONArray("files"),"id",selectedFile.optString("id"));if(file!=null)file.put("state","deleting");}
-     JSONObject chat=next.getJSONObject("chat");chat.put("revision",chat.optLong("revision",0)+1).put("deletionRevision",chat.optLong("deletionRevision",0)+1);revision[0]=chat.optLong("revision");deletionRevision[0]=chat.optLong("deletionRevision");
+     JSONObject chat=chatForFrom(next,deletedChatId);if(chat!=null){chat.put("revision",chat.optLong("revision",0)+1).put("deletionRevision",chat.optLong("deletionRevision",0)+1);revision[0]=chat.optLong("revision");deletionRevision[0]=chat.optLong("deletionRevision");}
     });
    }
    boolean cleanupPending=false;
@@ -576,8 +657,9 @@ final class ChatHost implements AutoCloseable {
     catch(Exception e){cleanupPending=true;}
    }
    logEvent("message_deleted",id,remote);
-   broadcast("message_deleted",new JSONObject().put("id",id).put("chatId","legacy").put("revision",revision[0]).put("deletionRevision",deletionRevision[0]).put("freedBytes",freedBytes).put("deletedBy",deviceId).put("cleanupPending",cleanupPending),false);
-   request.json(200,new JSONObject().put("ok",true).put("id",id).put("chatId","legacy").put("revision",revision[0]).put("deletionRevision",deletionRevision[0]).put("freedBytes",freedBytes).put("cleanupPending",cleanupPending).toString());return;
+   JSONObject deleted=new JSONObject().put("id",id).put("chatId",deletedChatId).put("revision",revision[0]).put("deletionRevision",deletionRevision[0]).put("freedBytes",freedBytes).put("deletedBy",deviceId).put("cleanupPending",cleanupPending);
+   if("legacy".equals(deletedChatId))broadcast("message_deleted",deleted,false);else broadcastToDevices(membersOf(deletedChatId),"message_deleted",deleted);
+   request.json(200,new JSONObject().put("ok",true).put("id",id).put("chatId",deletedChatId).put("revision",revision[0]).put("deletionRevision",deletionRevision[0]).put("freedBytes",freedBytes).put("cleanupPending",cleanupPending).toString());return;
   }
   if(route.equals("/api/chat/clear/preview")&&request.method.equals("GET")){
    if(!device.optBoolean("host"))throw new MiniHttp.Failure(403,"Очистка доступна на главном устройстве");
@@ -706,6 +788,7 @@ final class ChatHost implements AutoCloseable {
    }
    if(route.startsWith("/api/host/devices/")&&request.method.equals("DELETE")){
     final String id=route.substring("/api/host/devices/".length());
+    removeDeviceFromGroups(id);
     synchronized(this){change(next->{JSONArray devices=next.getJSONArray("devices");JSONObject target=find(devices,"id",id);if(target!=null&&!target.optBoolean("host")){remove(devices,"id",id);remove(next.getJSONArray("sessions"),"deviceId",id);JSONArray revoked=next.getJSONArray("revoked");if(find(revoked,"id",id)==null)revoked.put(new JSONObject().put("id",id));}});}
     closeStreams(null,id,"revoked");
     logEvent("device_revoked",id,remote);
@@ -774,6 +857,7 @@ final class ChatHost implements AutoCloseable {
   String requested=request.parameter("requestId");if(requested.isEmpty())requested=UUID.randomUUID().toString();
   final String requestId=requested.substring(0,Math.min(requested.length(),80));
   final String chatId=request.parameter("chatId").isEmpty()?"legacy":request.parameter("chatId");requireChat(device,chatId);
+  JSONObject uploadChat=chatFor(chatId);if(uploadChat!=null&&"group".equals(uploadChat.optString("type")))throw new MiniHttp.Failure(400,"Вложения в группах появятся в следующем обновлении");
   final boolean encrypted="1".equals(request.parameter("encrypted"));String encryptedMeta=encrypted?request.parameter("meta"):"";if(encryptedMeta.length()>16000)throw new MiniHttp.Failure(400,"Слишком большой зашифрованный заголовок файла");
   JSONObject already=null;
   synchronized(this){
