@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.6.0";static final int PROTOCOL=5;
+ static final String VERSION="0.6.1";static final int PROTOCOL=5;
  static final long MAX_FILE=512L*1024*1024;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
  final File directory,files,stateFile;final Assets assets;final List<String> addresses;final int port;
@@ -785,6 +785,11 @@ final class ChatHost implements AutoCloseable {
     JSONArray recent=new JSONArray();
     synchronized(this){JSONArray events=state.getJSONArray("events");for(int i=events.length()-1;i>=0&&recent.length()<50;i--)recent.put(events.getJSONObject(i));}
     request.json(200,new JSONObject().put("events",recent).toString());return;
+   }
+   if(route.equals("/api/host/events")&&request.method.equals("DELETE")){
+    final int[] cleared=new int[1];
+    synchronized(this){change(next->{JSONArray events=next.getJSONArray("events");cleared[0]=events.length();next.put("events",new JSONArray());});}
+    request.json(200,new JSONObject().put("ok",true).put("cleared",cleared[0]).toString());return;
    }
    if(route.startsWith("/api/host/devices/")&&request.method.equals("DELETE")){
     final String id=route.substring("/api/host/devices/".length());

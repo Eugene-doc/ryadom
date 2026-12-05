@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const PROTOCOL = 5;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -951,6 +951,10 @@ const server = http.createServer(async (req, res) => {
    if (route === '/api/host/events' && req.method === 'GET') {
     const events = db.prepare('SELECT id,type,detail,ip,created FROM events ORDER BY id DESC LIMIT 50').all();
     return send(res, 200, { events });
+   }
+   if (route === '/api/host/events' && req.method === 'DELETE') {
+    const result = db.prepare('DELETE FROM events').run();
+    return send(res, 200, { ok: true, cleared: result.changes });
    }
    if (route.startsWith('/api/host/devices/') && req.method === 'DELETE') {
     const id = route.slice('/api/host/devices/'.length);

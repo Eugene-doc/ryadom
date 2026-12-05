@@ -197,6 +197,23 @@ test('private chat is scoped to its two members and exposes session keys', async
  assert.equal((await fetch(`${base}/files/${fileMessage.file.id}`, { headers: { Cookie: stranger } })).status, 403);
 });
 
+test('host clears connection log without touching chat', async () => {
+ const host = await login();
+ const guest = await pair(host, 'Журнал гость');
+ const sent = await text(guest, 'сообщение до очистки журнала', 'log-clear-msg');
+ const before = await req('/api/host/events', { cookie: host });
+ assert.equal(before.r.status, 200);
+ assert.ok(before.data.events.length > 0);
+ assert.equal((await req('/api/host/events', { method: 'DELETE', cookie: guest })).r.status, 403);
+ const cleared = await req('/api/host/events', { method: 'DELETE', cookie: host });
+ assert.equal(cleared.r.status, 200);
+ assert.ok(cleared.data.cleared > 0);
+ assert.deepEqual((await req('/api/host/events', { cookie: host })).data.events, []);
+ const state = await req('/api/state', { cookie: host });
+ assert.equal(state.data.messages.length, 1);
+ await req(`/api/messages/${sent.id}`, { method: 'DELETE', cookie: guest });
+});
+
 test('protocol 3 clients are rejected with update required', async () => {
  const host = await login();
  const state = await req('/api/state', { cookie: host });

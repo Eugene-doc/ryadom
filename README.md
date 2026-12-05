@@ -1,12 +1,12 @@
-# Рядом 0.6.0
+# Рядом 0.6.1
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Скачать для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.6.0/Ryadom-Windows-0.6.0.exe) · [Скачать для Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.6.0/Ryadom-Android-0.6.0.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.6.0)**
+**[Скачать для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.6.1/Ryadom-Windows-0.6.1.exe) · [Скачать для Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.6.1/Ryadom-Android-0.6.1.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.6.1)**
 
-Имена готовых файлов содержат версию: `Ryadom-Windows-0.6.0.exe` и `Ryadom-Android-0.6.0.apk`.
+Имена готовых файлов содержат версию: `Ryadom-Windows-0.6.1.exe` и `Ryadom-Android-0.6.1.apk`.
 
-**[Что нового в 0.6.0](docs/releases/0.6.0.md)** — группы, приглашения и E2E-сообщения для нескольких устройств.
+**[Что нового в 0.6.1](docs/releases/0.6.1.md)** — очистка журнала подключений на главном устройстве.
 
 ## Возможности
 
@@ -48,7 +48,8 @@
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.6.0.md](docs/releases/0.6.0.md) | Подробные примечания к текущему выпуску 0.6.0. |
+| [docs/releases/0.6.1.md](docs/releases/0.6.1.md) | Подробные примечания к текущему выпуску 0.6.1. |
+| [docs/releases/0.6.0.md](docs/releases/0.6.0.md) | Примечания к выпуску 0.6.0. |
 | [docs/releases/0.5.1.md](docs/releases/0.5.1.md) | Примечания к выпуску 0.5.1. |
 | [docs/releases/0.5.0.md](docs/releases/0.5.0.md) | Примечания к выпуску 0.5.0. |
 | [docs/releases/0.4.2.md](docs/releases/0.4.2.md) | Примечания к предыдущему выпуску 0.4.2. |
