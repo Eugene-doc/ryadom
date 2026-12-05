@@ -48,6 +48,7 @@ namespace Ryadom {
   private readonly Label version = new Label();
   private readonly string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Рядом");
   private readonly Action<Exception> failure;
+  private readonly Action checkUpdates;
   private readonly string deviceId, deviceToken;
   private string pendingUrl;
   private bool allowClose, failed;
@@ -58,10 +59,12 @@ namespace Ryadom {
   private static extern bool SetForegroundWindow(IntPtr hWnd);
   private const int SW_RESTORE = 9;
   private const int SW_SHOW = 5;
-  public ChatWindow(string url) : this(url, null, "", "") { }
-  public ChatWindow(string url, Action<Exception> onFailure) : this(url, onFailure, "", "") { }
-  public ChatWindow(string url, Action<Exception> onFailure, string deviceId, string deviceToken) {
+  public ChatWindow(string url) : this(url, null, "", "", null) { }
+  public ChatWindow(string url, Action<Exception> onFailure) : this(url, onFailure, "", "", null) { }
+  public ChatWindow(string url, Action<Exception> onFailure, string deviceId, string deviceToken) : this(url, onFailure, deviceId, deviceToken, null) { }
+  public ChatWindow(string url, Action<Exception> onFailure, string deviceId, string deviceToken, Action checkUpdates) {
    failure = onFailure;
+   this.checkUpdates = checkUpdates;
    this.deviceId = deviceId ?? "";
    this.deviceToken = deviceToken ?? "";
    WebView2Bootstrap.Prepare();
@@ -116,6 +119,7 @@ namespace Ryadom {
     core.WebMessageReceived += (a, b) => {
      string message = b.TryGetWebMessageAsString();
      if (message == "openDownloads") { OpenDownloads(); return; }
+     if (message == "checkUpdates") { if (checkUpdates != null) { try { BeginInvoke(checkUpdates); } catch { } } return; }
      if (message != null && message.StartsWith("roster:", StringComparison.Ordinal)) {
       try { File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "trust-roster.json"), message.Substring(7), new System.Text.UTF8Encoding(false)); } catch {}
      }
@@ -129,7 +133,7 @@ namespace Ryadom {
      do { path = Path.Combine(downloads, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-" + name); } while (File.Exists(path) || File.Exists(path + ".crdownload"));
      b.ResultFilePath = path; b.Handled = true; lastDownload = path;
     };
-    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');}};").ContinueWith(task => {
+    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');}};").ContinueWith(task => {
      if (task.IsFaulted) { Fail(task.Exception); return; }
      scriptsReady = true;
      if (string.IsNullOrEmpty(pendingUrl)) return;
