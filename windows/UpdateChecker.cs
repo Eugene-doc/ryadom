@@ -41,6 +41,9 @@ namespace Ryadom {
     if (!versionMatch.Success || !urlMatch.Success || !hashMatch.Success) return false;
     Version version;
     if (!Version.TryParse(versionMatch.Groups[1].Value, out version) || version <= CurrentVersion) return false;
+    var current = new Version(CurrentVersion.Major, CurrentVersion.Minor, CurrentVersion.Build < 0 ? 0 : CurrentVersion.Build);
+    var candidate = new Version(version.Major, version.Minor, version.Build < 0 ? 0 : version.Build);
+    if (candidate <= current) return false;
     info = new UpdateInfo { Version = version, Url = urlMatch.Groups[1].Value, Sha256 = hashMatch.Groups[1].Value.ToLowerInvariant() };
     return true;
    } catch { return false; }
@@ -61,7 +64,11 @@ namespace Ryadom {
     VerifySignature(temp);
     var fileVersion = FileVersionInfo.GetVersionInfo(temp).FileVersion;
     Version parsed;
-    if (Version.TryParse(fileVersion, out parsed) && parsed < info.Version) throw new InvalidDataException("Версия установщика не совпадает с манифестом");
+    if (Version.TryParse(fileVersion, out parsed)) {
+     var expected = new Version(info.Version.Major, info.Version.Minor, info.Version.Build < 0 ? 0 : info.Version.Build);
+     var actualVersion = new Version(parsed.Major, parsed.Minor, parsed.Build < 0 ? 0 : parsed.Build);
+     if (actualVersion < expected) throw new InvalidDataException("Версия установщика не совпадает с манифестом");
+    }
     if (File.Exists(path)) File.Delete(path);
     File.Move(temp, path);
     return path;
