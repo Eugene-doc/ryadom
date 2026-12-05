@@ -1,0 +1,110 @@
+﻿#define MyAppName "Рядом"
+#ifndef MyAppVersion
+  #define MyAppVersion "0.7.0"
+#endif
+#ifndef MySource
+  #define MySource "..\dist\Ryadom-Windows-0.7.0.exe"
+#endif
+#ifndef MyIcon
+  #define MyIcon "..\.build\ryadom.ico"
+#endif
+#ifndef MyOutputDir
+  #define MyOutputDir "..\dist"
+#endif
+
+[Setup]
+AppId={{BE359F6F-2E49-44CA-96CA-A43D523B6464}
+AppName={#MyAppName}
+AppVersion={#MyAppVersion}
+AppVerName={#MyAppName} {#MyAppVersion}
+AppPublisher=Ryadom
+AppPublisherURL=https://github.com/Eugene-doc/ryadom
+AppSupportURL=https://github.com/Eugene-doc/ryadom
+DefaultDirName={localappdata}\Programs\Ryadom
+DefaultGroupName=Рядом
+DisableProgramGroupPage=yes
+DisableWelcomePage=no
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+MinVersion=10.0
+OutputDir={#MyOutputDir}
+OutputBaseFilename=Ryadom-Setup-{#MyAppVersion}
+SetupIconFile={#MyIcon}
+UninstallDisplayIcon={app}\Ryadom.exe
+UninstallDisplayName={#MyAppName}
+Compression=lzma2/ultra64
+SolidCompression=yes
+WizardStyle=modern
+UsePreviousAppDir=yes
+UsePreviousTasks=yes
+SetupLogging=yes
+CloseApplications=yes
+CloseApplicationsFilter=Ryadom.exe
+RestartApplications=no
+ShowLanguageDialog=no
+DirExistsWarning=no
+
+[Languages]
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Ярлыки:"; Flags: checkedonce
+Name: "autostart"; Description: "Запускать Рядом при входе в Windows (в трее)"; GroupDescription: "Автозапуск:"; Flags: unchecked
+
+[Files]
+Source: "{#MySource}"; DestDir: "{app}"; DestName: "Ryadom.exe"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Рядом"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"
+Name: "{group}\Удалить Рядом"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\Рядом"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "Publisher"; ValueData: "Ryadom"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\Ryadom.exe"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"""
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /SILENT"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: dword; ValueName: "NoModify"; ValueData: "1"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: dword; ValueName: "NoRepair"; ValueData: "1"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ryadom"; ValueData: """{app}\Ryadom.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
+
+[Run]
+Filename: "{app}\Ryadom.exe"; Description: "Запустить Рядом"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+end;
+
+procedure InitializeWizard();
+begin
+  { На обновлении сохраняем фактическое состояние автозапуска, даже если
+    пользователь менял его в приложении, а не в установщике. }
+  if (not WizardSilent) and RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom') then
+    WizardForm.TasksList.Checked[1] := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  RunValue: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    RunValue := '"' + ExpandConstant('{app}') + '\Ryadom.exe" --autostart';
+    if WizardIsTaskSelected('autostart') then
+      RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom', RunValue)
+    else
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
+end;

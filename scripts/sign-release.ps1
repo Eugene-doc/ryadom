@@ -29,6 +29,8 @@ $sshKeygen = Find-Tool @('ssh-keygen') @((Join-Path $env:WINDIR 'System32\OpenSS
 $exeItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'Ryadom-Windows-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not $exeItem) { $exeItem = Get-Item -LiteralPath (Join-Path $DistDir 'Ryadom-Windows.exe') -ErrorAction SilentlyContinue }
 $exe = if ($exeItem) { $exeItem.FullName } else { '' }
+$setupItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'Ryadom-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$setupExe = if ($setupItem) { $setupItem.FullName } else { '' }
 $sumFile = Join-Path $DistDir 'SHA256SUMS.txt'
 $sumSig = "$sumFile.sig"
 $allowedSigners = Join-Path (Split-Path -Parent $PSScriptRoot) 'keys\allowed_signers'
@@ -53,6 +55,21 @@ if (Test-Path -LiteralPath $exe) {
  $sig = Get-AuthenticodeSignature -LiteralPath $exe
  Write-Host ("Authenticode: Status={0}; Signer={1}" -f $sig.Status, $(if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{'-'}))
  if ($sig.Status -ne 'Valid') { Write-Host 'Внимание: сертификат самоподписанный/недоверенный — SmartScreen не доверяет. Для доверия нужен OV/EV-сертификат.' }
+}
+if (-not $setupExe -or -not (Test-Path -LiteralPath $setupExe)) { Write-Host 'Пропуск: Ryadom-Setup-<версия>.exe не найден.' }
+elseif (-not (Test-Path -LiteralPath $pfx)) { Write-Host "Пропуск: сертификат не найден ($pfx)." }
+elseif (-not $signTool) { Write-Host 'Пропуск: signtool.exe не найден (нужен Windows SDK).' }
+elseif (-not $pfxPassword) { Write-Host "Пропуск: нет пароля PFX (RYADOM_SIGN_PFX_PASSWORD или $SigningDir\code-signing.password)." }
+elseif (-not $VerifyOnly) {
+ $argsSign = @('sign','/fd','SHA256','/f',$pfx,'/p',$pfxPassword)
+ $code = Invoke-Native $signTool ($argsSign + @('/tr','http://timestamp.digicert.com','/td','SHA256',$setupExe))
+ if ($code -ne 0) { $code = Invoke-Native $signTool ($argsSign + @($setupExe)) }
+ if ($code -ne 0) { throw 'signtool не смог подписать Ryadom-Setup-<версия>.exe' }
+}
+if (Test-Path -LiteralPath $setupExe) {
+ $sig = Get-AuthenticodeSignature -LiteralPath $setupExe
+ Write-Host ("Setup Authenticode: Status={0}; Signer={1}" -f $sig.Status, $(if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{'-'}))
+ if ($sig.Status -ne 'Valid') { Write-Host 'Внимание: подпись установщика недоверенная — SmartScreen может предупреждать.' }
 }
 
 Write-Step 'Контрольные суммы'

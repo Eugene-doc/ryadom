@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
@@ -15,7 +16,7 @@ namespace Ryadom {
   public RolePicker(string previous) : this(previous,"",""){}
   public RolePicker(string previous,string previousHostId,string previousFingerprint) {
    this.previousHostId=previousHostId??"";this.previousFingerprint=previousFingerprint??"";
-   Text="Рядом 0.6.1 · выбор главного устройства";ClientSize=new Size(525,550);MinimumSize=new Size(540,580);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(245,248,242);Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
+   Text="Рядом 0.7.0 · выбор главного устройства";ClientSize=new Size(525,550);MinimumSize=new Size(540,580);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(245,248,242);Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
    var title=new Label{Text="Кто сегодня главный?",Font=new Font("Segoe UI",23),ForeColor=Color.FromArgb(35,76,49),Bounds=new Rectangle(30,25,465,45)};Controls.Add(title);
    Controls.Add(new Label{Text="Создайте чат на этом устройстве или выберите уже запущенный.\nПровод и Wi-Fi подходят: нужен один домашний роутер.",Bounds=new Rectangle(32,80,465,50),ForeColor=Color.FromArgb(100,121,91)});
    var create=new Button{Text="Создать чат на этом компьютере",Bounds=new Rectangle(32,145,460,48),BackColor=Color.FromArgb(23,107,86),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};Controls.Add(create);
@@ -30,6 +31,28 @@ namespace Ryadom {
    Shown+=async(s,e)=>await Search();AcceptButton=join;
   }
   private static string HostOf(string value){if(string.IsNullOrWhiteSpace(value))return "";string text=value.Trim();int colon=text.LastIndexOf(':');return colon>0?text.Substring(0,colon):text;}
+  internal static RolePicker Restore() {
+   try {
+    string data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ryadom");
+    string roleFile=Path.Combine(data,"desktop-role"),targetFile=Path.Combine(data,"last-target"),hostFile=Path.Combine(data,"last-host");
+    if(!File.Exists(roleFile))return null;
+    bool hosting=File.ReadAllText(roleFile).Trim()=="host";
+    string target=File.Exists(targetFile)?File.ReadAllText(targetFile).Trim():"";
+    string hostId="",fingerprint="";
+    if(File.Exists(hostFile))foreach(string line in File.ReadAllLines(hostFile)){int at=line.IndexOf('=');if(at<0)continue;string key=line.Substring(0,at),value=line.Substring(at+1);if(key=="id")hostId=value;else if(key=="fingerprint")fingerprint=value;}
+    if(!hosting&&string.IsNullOrEmpty(target))return null;
+    var picker=new RolePicker(target,hostId,fingerprint);
+    picker.Hosting=hosting;
+    picker.Networks=LanInterfaces.Read();
+    if(!hosting){
+     int colon=target.LastIndexOf(':');if(colon<1||colon==target.Length-1)return null;
+     picker.Target=target.Substring(0,colon);int port;if(!int.TryParse(target.Substring(colon+1),out port)||port<1||port>65535)return null;picker.TargetPort=port;
+     picker.Network=picker.Networks.FirstOrDefault(n=>n.Contains(picker.Target));
+     if(picker.Network==null)return null;
+    }
+    return picker;
+   }catch{return null;}
+  }
   private async Task Search(){search.Enabled=false;status.Text="Ищем чаты через Wi-Fi и Ethernet…";try{var found=await Task.Run(()=>{Networks=LanInterfaces.Read();return LanDiscovery.Find(Networks);});if(IsDisposed)return;var visible=found.Where(item=>!LanInterfaces.IsLocal(item.Address)).ToList();chats.Items.Clear();foreach(var item in visible)chats.Items.Add(item);var remembered=!string.IsNullOrEmpty(previousHostId)?visible.FirstOrDefault(item=>item.HostId==previousHostId):null;if(remembered!=null){chats.SelectedItem=remembered;status.Text="Сохранённое главное найдено по идентичности. Проверьте адрес и подключитесь.";}else status.Text=visible.Count>0?"Выберите устройство или введите его адрес вручную.":found.Count>0?"Найден только этот компьютер. Он уже главный — выберите другое устройство или создайте чат здесь.":"Чаты не найдены. Создайте чат на другом устройстве или введите его адрес. Проверьте изоляцию клиентов / гостевую сеть роутера.";}catch(Exception e){if(!IsDisposed)status.Text=e.Message;}finally{if(!IsDisposed)search.Enabled=true;}}
   private void Join(){
    try{
