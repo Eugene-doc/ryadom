@@ -78,6 +78,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\Ryadom.exe"; Description: "Запустить Рядом"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Ryadom.exe"; Flags: nowait; Check: WizardSilent
 
 [Code]
 function InitializeSetup(): Boolean;

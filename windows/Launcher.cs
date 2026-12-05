@@ -29,7 +29,7 @@ namespace Ryadom {
   private ChatWindow window;
   private int tries;
   private bool stopping,ready,firewallChecked;
-  private bool startHidden;
+  private bool startHidden,updateCheckStarted;
   private string networkStamp=null;
   private X509Certificate2 hostCert;
   private const string BaseUrl="http://127.0.0.1:4280/";
@@ -112,7 +112,7 @@ namespace Ryadom {
    tray=new NotifyIcon{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=choice.Hosting?"Рядом · главное устройство":"Рядом · подключён к чату"};
    var menu=new ContextMenuStrip();menu.Items.Add("Открыть чат",null,(s,e)=>RequestOpenChat());if(choice.Hosting){menu.Items.Add("Подключить устройство",null,(s,e)=>OpenChat(true));menu.Items.Add("Настроить брандмауэр",null,(s,e)=>FirewallAdvisor.Configure(Data));menu.Items.Add("Проверить брандмауэр и сеть",null,(s,e)=>FirewallAdvisor.ShowReport(Data));}
    menu.Items.Add("Выбрать другое главное устройство",null,(s,e)=>{if(!choice.Hosting||MessageBox.Show("Остановить этот чат и выбрать главное устройство заново? История будет очищена у всех устройств.","Рядом",MessageBoxButtons.OKCancel)==DialogResult.OK)Stop(true);});
-   var autostartItem=new ToolStripMenuItem("Запускать при входе в Windows"){Checked=AutostartEnabled()};autostartItem.Click+=(s,e)=>{try{SetAutostart(!autostartItem.Checked);autostartItem.Checked=AutostartEnabled();}catch(Exception ex){MessageBox.Show("Не удалось изменить автозапуск: "+ex.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};menu.Items.Add(autostartItem);
+   var autostartItem=new ToolStripMenuItem("Запускать при входе в Windows"){Checked=AutostartEnabled()};autostartItem.Click+=(s,e)=>{try{SetAutostart(!autostartItem.Checked);autostartItem.Checked=AutostartEnabled();}catch(Exception ex){MessageBox.Show("Не удалось изменить автозапуск: "+ex.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};menu.Items.Add(autostartItem);menu.Items.Add("Проверить обновления…",null,(s,e)=>CheckUpdates(true));
    menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Создать ярлык на рабочем столе",null,(s,e)=>CreateShortcut());menu.Items.Add("Как закрепить на панели задач",null,(s,e)=>MessageBox.Show("Создайте ярлык и перетащите его на панель задач, либо закрепите открытое окно Рядом: правый клик по значку на панели задач → «Закрепить на панели задач».","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information));menu.Items.Add("Папка с данными",null,(s,e)=>Process.Start("explorer.exe",Data));menu.Items.Add("Выключить Рядом",null,(s,e)=>Stop(false));tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>RequestOpenChat();tray.Visible=true;
    string bin=Path.Combine(Data,"bin");Directory.CreateDirectory(bin);string digest;using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HostHash")))digest=reader.ReadToEnd().Trim();
    string executable=Path.Combine(bin,"RyadomHost-"+digest.Substring(0,12)+".exe");
@@ -144,7 +144,7 @@ namespace Ryadom {
   }
   private void Tick(object sender,EventArgs args) {
    if(stopping)return;if(File.Exists(Path.Combine(Data,"choose-role"))){File.Delete(Path.Combine(Data,"choose-role"));Stop(true);return;}
-   if(ready){if(host.HasExited){Stop(false);return;}if(startHidden){startHidden=false;return;}if(choice.Hosting){if(!firewallChecked){firewallChecked=true;FirewallAdvisor.Advise(Data);}try{RefreshHostNetworks(LanInterfaces.Read());}catch{}}return;}
+   if(ready){if(host.HasExited){Stop(false);return;}if(startHidden){startHidden=false;return;}if(!updateCheckStarted)CheckUpdates(false);if(choice.Hosting){if(!firewallChecked){firewallChecked=true;FirewallAdvisor.Advise(Data);}try{RefreshHostNetworks(LanInterfaces.Read());}catch{}}return;}
    tries++;try{var request=(HttpWebRequest)WebRequest.Create(BaseUrl+"api/local/status");request.Proxy=null;request.Timeout=300;request.Headers["X-Ryadom"]="1";request.Headers["X-Ryadom-Native"]=bridgeKey;using(var response=request.GetResponse()){}ready=true;timer.Interval=4000;if(!startHidden)OpenChat(false);}catch{if(tries>=35||host.HasExited){if(startHidden){try{File.AppendAllText(Path.Combine(Data,"autostart.log"),DateTime.Now+" не удалось запустить локальный сервер"+Environment.NewLine);}catch{}Stop(false);}else{MessageBox.Show("Не удалось запустить Рядом: порт 4280 занят или локальный доступ заблокирован. Повторите выбор главного устройства.","Рядом");Stop(true);}}}
   }
   internal bool RequestOpenChat(){
@@ -152,6 +152,20 @@ namespace Ryadom {
    if(!ready)return true;
    if(window==null||window.IsDisposed)OpenChat(false);else window.ShowAndActivate();
    return true;
+  }
+  private void CheckUpdates(bool manual){
+   if(stopping||updateCheckStarted&& !manual)return;
+   updateCheckStarted=true;
+   var context=System.Threading.SynchronizationContext.Current;
+   System.Threading.Tasks.Task<bool> check=System.Threading.Tasks.Task.Factory.StartNew<bool>(delegate{UpdateInfo info;return UpdateChecker.TryFind(out info);});
+   check.ContinueWith(delegate(System.Threading.Tasks.Task<bool> task){
+    if(stopping)return;
+    Action action=delegate{
+     if(task.Result){if(UpdateChecker.Prompt(window,manual))Stop(false);}
+     else if(manual)MessageBox.Show("Установлена последняя версия Рядом.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Information);
+    };
+    if(context!=null)context.Post(delegate{action();},null);else action();
+   });
   }
   private void OpenChat(bool connect) {
    bool hosting=File.Exists(Path.Combine(Data,"desktop-role"))&&File.ReadAllText(Path.Combine(Data,"desktop-role"))=="host";string url=BaseUrl+(connect?"?connect=1":"");

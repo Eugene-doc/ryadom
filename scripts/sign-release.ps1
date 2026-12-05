@@ -72,6 +72,20 @@ if (Test-Path -LiteralPath $setupExe) {
  if ($sig.Status -ne 'Valid') { Write-Host 'Внимание: подпись установщика недоверенная — SmartScreen может предупреждать.' }
 }
 
+if (Test-Path -LiteralPath $setupExe) {
+ $setupVersion = [IO.Path]::GetFileNameWithoutExtension($setupExe) -replace '^Ryadom-Setup-',''
+ $setupHash = (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash.ToLower()
+ $manifest = [ordered]@{
+  version = $setupVersion
+  file = [IO.Path]::GetFileName($setupExe)
+  url = "https://github.com/Eugene-doc/ryadom/releases/download/v$setupVersion/$([IO.Path]::GetFileName($setupExe))"
+  sha256 = $setupHash
+  published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+ }
+ [IO.File]::WriteAllText((Join-Path $DistDir 'update.json'), ($manifest | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
+ Write-Host "update.json: версия $setupVersion"
+}
+
 Write-Step 'Контрольные суммы'
 $artifacts = Get-ChildItem -LiteralPath $DistDir -File | Where-Object { $_.Name -notmatch '\.(sig|asc|idsig|pfx|p12)$' -and $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name
 if (-not $artifacts) { throw 'В dist нет файлов для подписи.' }
