@@ -28,7 +28,7 @@ namespace Ryadom {
   private Process host;
   private ChatWindow window;
   private int tries;
-  private bool stopping,ready,firewallChecked;
+  private bool stopping,ready;
   private bool startHidden,updateCheckStarted;
   private string networkStamp=null;
   private X509Certificate2 hostCert;
@@ -72,6 +72,12 @@ namespace Ryadom {
    SetCurrentProcessExplicitAppUserModelID("Ryadom.Chat");
    WebView2Bootstrap.InstallResolver();
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Directory.CreateDirectory(Data);
+   if(args.Length>0&&args[0]=="--install-firewall") {
+    string error;bool ok=false;
+    try{ok=FirewallAdvisor.InstallRules(Application.ExecutablePath,out error);}catch(Exception e){error=e.Message;}
+    try{File.AppendAllText(Path.Combine(Data,"firewall-install.log"),DateTime.Now+" "+(ok?"OK":"FAIL")+" "+error+Environment.NewLine,new UTF8Encoding(false));}catch{}
+    Environment.Exit(ok?0:1);return;
+   }
    if(args.Length>0&&args[0]=="--firewall-check") {
     string text;try{text=FirewallAdvisor.Inspect().ToString();}catch(Exception e){text="Не удалось проверить брандмауэр: "+e.Message;}text+=Environment.NewLine+"Приложение: "+Application.ExecutablePath;
     if(args.Length>1)File.WriteAllText(args[1],text,new UTF8Encoding(false));else MessageBox.Show(text,"Рядом · брандмауэр и сеть");
@@ -144,7 +150,7 @@ namespace Ryadom {
   }
   private void Tick(object sender,EventArgs args) {
    if(stopping)return;if(File.Exists(Path.Combine(Data,"choose-role"))){File.Delete(Path.Combine(Data,"choose-role"));Stop(true);return;}
-   if(ready){if(host.HasExited){Stop(false);return;}if(startHidden){startHidden=false;return;}if(!updateCheckStarted)CheckUpdates(false);if(choice.Hosting){if(!firewallChecked){firewallChecked=true;FirewallAdvisor.Advise(Data);}try{RefreshHostNetworks(LanInterfaces.Read());}catch{}}return;}
+   if(ready){if(host.HasExited){Stop(false);return;}if(startHidden){startHidden=false;return;}if(!updateCheckStarted)CheckUpdates(false);if(choice.Hosting){try{RefreshHostNetworks(LanInterfaces.Read());}catch{}}return;}
    tries++;try{var request=(HttpWebRequest)WebRequest.Create(BaseUrl+"api/local/status");request.Proxy=null;request.Timeout=300;request.Headers["X-Ryadom"]="1";request.Headers["X-Ryadom-Native"]=bridgeKey;using(var response=request.GetResponse()){}ready=true;timer.Interval=4000;if(!startHidden)OpenChat(false);}catch{if(tries>=35||host.HasExited){if(startHidden){try{File.AppendAllText(Path.Combine(Data,"autostart.log"),DateTime.Now+" не удалось запустить локальный сервер"+Environment.NewLine);}catch{}Stop(false);}else{MessageBox.Show("Не удалось запустить Рядом: порт 4280 занят или локальный доступ заблокирован. Повторите выбор главного устройства.","Рядом");Stop(true);}}}
   }
   internal bool RequestOpenChat(){

@@ -4,17 +4,18 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Management;
+using System.Security.Principal;
 using System.Text;
 using System.Windows.Forms;
 
 namespace Ryadom {
  internal sealed class FirewallReport {
   public readonly List<string> ThirdParty=new List<string>();
+  public readonly List<string> ThirdPartyPaths=new List<string>();
   public readonly List<string> Problems=new List<string>();
   public bool WindowsEnabled;
   public bool RulesOk;
   public bool PublicNetwork;
-  public bool EsetPresent;
   public string LocalAddresses="";
   public string NetworkDetails="";
   public string WindowsDetails="";
@@ -51,11 +52,11 @@ namespace Ryadom {
      string path=Convert.ToString(row["pathToSignedProductExe"])??"";
      if(name.Length==0||BuiltIn.Any(x=>name.IndexOf(x,StringComparison.OrdinalIgnoreCase)>=0))continue;
      if(path.Length>0&&path.IndexOf("://",StringComparison.Ordinal)<0&&!File.Exists(path))continue;
-     if(!ActiveProduct(name))continue;
+     if(!ActiveProduct(name,path))continue;
      if(!report.ThirdParty.Contains(name))report.ThirdParty.Add(name);
+     if(path.Length>0&&File.Exists(path))report.ThirdPartyPaths.Add(path);
     }
    } catch{}
-   report.EsetPresent=report.ThirdParty.Any(x=>x.IndexOf("ESET",StringComparison.OrdinalIgnoreCase)>=0);
    var profiles=new Dictionary<string,bool>();var categories=new List<uint>();var networks=new List<string>();
    try {
     using(var searcher=new ManagementObjectSearcher(@"root\StandardCimv2","SELECT Name,Enabled FROM MSFT_NetFirewallProfile"))
@@ -85,11 +86,11 @@ namespace Ryadom {
    CheckRules(report);
    return report;
   }
-  private static bool ActiveProduct(string name) {
+  private static bool ActiveProduct(string name,string path) {
    try {
-    if(name.IndexOf("ESET",StringComparison.OrdinalIgnoreCase)>=0)return Process.GetProcessesByName("ekrn").Length>0||Process.GetProcessesByName("efwd").Length>0;
-    if(name.IndexOf("Kaspersky",StringComparison.OrdinalIgnoreCase)>=0)return new[]{"avp","avpui","kavfs","klnagent"}.Any(p=>Process.GetProcessesByName(p).Length>0);
-    return true;
+    if(string.IsNullOrEmpty(path))return true;
+    string process=Path.GetFileNameWithoutExtension(path);
+    return process.Length==0||Process.GetProcessesByName(process).Length>0;
    } catch{return true;}
   }
   private static void CheckRules(FirewallReport report) {
@@ -151,27 +152,8 @@ namespace Ryadom {
     }
    } catch{return null;}
   }
-  // Called once per application build. The detailed rules check runs on every start and is always available from the tray.
-  public static void Advise(string dataDir) {
-   FirewallReport report;
-   try{report=Inspect();}catch{return;}
-   string exe=Application.ExecutablePath;
-   string marker=Path.Combine(dataDir,"firewall-state.json");
-   string fingerprint;
-   try{fingerprint=exe+"|"+new FileInfo(exe).Length+"|"+File.GetLastWriteTimeUtc(exe).Ticks;}
-   catch{return;}
-   string seen="";try{if(File.Exists(marker))seen=File.ReadAllText(marker).Trim();}catch{}
-   string[] parts=seen.Split('|'); string seenFingerprint=parts.Length>=3?string.Join("|",parts.Take(parts.Length-1)):seen;
-   if(seenFingerprint==fingerprint||!report.NeedsAttention)return;
-   try {
-    string text=report.ToString()+Environment.NewLine+Environment.NewLine+
-     "Если ноутбук/телефон не подключается к этому компьютеру, а этот компьютер к ним подключается — входящие соединения чаще всего блокирует брандмауэр."+Environment.NewLine+
-     "Открыть настройку сейчас? Может потребоваться подтверждение администратора; для ESET правило нужно добавить в его окне.";
-    var answer=MessageBox.Show(text,"Рядом · брандмауэр и входящие",MessageBoxButtons.YesNo,MessageBoxIcon.Warning);
-    if(answer==DialogResult.Yes)Configure(dataDir);
-    else File.WriteAllText(marker,fingerprint+"|declined",new UTF8Encoding(false));
-   } catch{}
-  }
+  // Diagnostic and repair actions are intentionally user-initiated only. Startup never
+  // opens firewall dialogs; the tray report is the single place for this status.
   // Home LAN must not be treated as a public network: security suites commonly block inbound there.
   public static bool MakePrivate(out string error) {
    error="";
@@ -194,11 +176,14 @@ namespace Ryadom {
     return true;
    }catch(Exception e){error=e.Message;return false;}
   }
-  public static bool OpenEset() {
+  public static bool OpenThirdParty(FirewallReport report) {
    try {
-    string path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"ESET","ESET Security","egui.exe");
-    if(!File.Exists(path))return false;
-    Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
+    string path=report.ThirdPartyPaths.FirstOrDefault(File.Exists);
+    if(!string.IsNullOrEmpty(path)) {
+     Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
+     return true;
+    }
+    Process.Start(new ProcessStartInfo("control.exe","/name Microsoft.WindowsFirewall"){UseShellExecute=true});
     return true;
    }catch{return false;}
   }
@@ -207,7 +192,7 @@ namespace Ryadom {
    try{report=Inspect();}catch(Exception e){MessageBox.Show("Не удалось проверить брандмауэр: "+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
    if(report.PublicNetwork) {
     var answer=MessageBox.Show("Домашняя сеть сейчас считается «Общедоступной»."+Environment.NewLine+Environment.NewLine+
-     "В этом профиле Windows и ESET по умолчанию блокируют входящие подключения — именно поэтому ноутбук может не подключаться к этому компьютеру, хотя обратное подключение работает."+Environment.NewLine+Environment.NewLine+
+     "В этом профиле Windows и сторонние брандмауэры по умолчанию блокируют входящие подключения — именно поэтому ноутбук может не подключаться к этому компьютеру, хотя обратное подключение работает."+Environment.NewLine+Environment.NewLine+
      "Сделать сеть «Частной»? Потребуется подтверждение администратора.",
      "Рядом · сеть и брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Question);
     if(answer==DialogResult.Yes) {
@@ -217,18 +202,18 @@ namespace Ryadom {
     }
    }
    if(report.ThirdParty.Count>0) {
-    string text="Входящие подключения фильтрует сторонний брандмауэр: "+report.Names+"."+Environment.NewLine+Environment.NewLine+
-     "Разрешите Ryadom-Windows.exe входящие подключения только из локальной/домашней сети:"+Environment.NewLine+
+    string text="Входящие подключения может фильтровать сторонний брандмауэр: "+report.Names+"."+Environment.NewLine+Environment.NewLine+
+     "Разрешите Ryadom.exe входящие подключения только из локальной/домашней сети:"+Environment.NewLine+
      "• TCP "+ChatPort+" — чат"+Environment.NewLine+
      "• UDP "+DiscoveryPort+" — поиск устройства"+Environment.NewLine+Environment.NewLine+
-     "Для ESET: Настройки → Сеть → Брандмауэр → Правила → Добавить; приложение — этот EXE, направление — входящее, сеть — доверенная/домашняя."+Environment.NewLine+
+     "Автоматически добавить правило в сторонний брандмауэр нельзя: у каждого продукта свой API и свой формат правил."+Environment.NewLine+
      "Правила брандмауэра Windows при этом могут не действовать.";
-    var answer=MessageBox.Show(text+Environment.NewLine+Environment.NewLine+"Открыть ESET сейчас?","Рядом · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Warning);
-    if(answer==DialogResult.Yes&&!OpenEset())MessageBox.Show("Не удалось открыть ESET. Откройте его вручную из меню «Пуск».","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);
+    var answer=MessageBox.Show(text+Environment.NewLine+Environment.NewLine+"Открыть настройки брандмауэра?","Рядом · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Warning);
+    if(answer==DialogResult.Yes&&!OpenThirdParty(report))MessageBox.Show("Не удалось открыть настройки. Откройте брандмауэр вручную.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);
     return;
    }
    if(!report.WindowsEnabled) {
-    MessageBox.Show("Брандмауэр Windows для этой сети выключен — входящие подключения он не фильтрует. Если ноутбук всё равно не подключается, проверьте ESET/Happ и роутер.","Рядом · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
+    MessageBox.Show("Брандмауэр Windows для этой сети выключен — входящие подключения он не фильтрует. Если ноутбук всё равно не подключается, проверьте сторонний брандмауэр и роутер.","Рядом · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
     return;
    }
    var rulesAnswer=MessageBox.Show("Брандмауэр Windows включён, а правила для Рядом отсутствуют или настроены неверно."+Environment.NewLine+Environment.NewLine+
@@ -284,11 +269,18 @@ namespace Ryadom {
     " if(Get-NetFirewallRule -DisplayName $backUdp -ErrorAction SilentlyContinue){Set-NetFirewallRule -DisplayName $backUdp -NewDisplayName $udp}"+Environment.NewLine+
     " throw"+Environment.NewLine+
     "}";
+   bool elevated=IsElevated();
    try {
-    var start=new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(script))){UseShellExecute=true,Verb="runas",WindowStyle=ProcessWindowStyle.Hidden};
+    var start=new ProcessStartInfo("powershell.exe","-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(script)));
+    if(elevated) {
+     start.UseShellExecute=false;start.CreateNoWindow=true;start.RedirectStandardOutput=true;start.RedirectStandardError=true;
+    } else {
+     start.UseShellExecute=true;start.Verb="runas";start.WindowStyle=ProcessWindowStyle.Hidden;
+    }
     int exitCode;
     using(var process=Process.Start(start)){
      if(process==null){error="не удалось запустить настройку";return false;}
+     if(elevated)process.StandardOutput.ReadToEnd();
      if(!process.WaitForExit(120000)){try{process.Kill();}catch{}error="настройка не завершилась за 2 минуты";return false;}
      exitCode=process.ExitCode;
     }
@@ -298,6 +290,10 @@ namespace Ryadom {
    if(report.RulesOk)return true;
    error=report.Problems.Count>0?string.Join("; ",report.Problems):"правила не подтверждены";
    return false;
+  }
+  internal static bool IsElevated() {
+   try { using(var identity=WindowsIdentity.GetCurrent()) return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator); }
+   catch { return false; }
   }
   public static bool RulesAreValid() { try { return Inspect().RulesOk; } catch { return false; } }
  }

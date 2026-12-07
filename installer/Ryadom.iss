@@ -1,6 +1,6 @@
 ﻿#define MyAppName "Рядом"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.7.2"
+  #define MyAppVersion "0.7.3"
 #endif
 #ifndef MySource
   #define MySource "..\dist\Ryadom-Windows-0.7.0.exe"
@@ -55,6 +55,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Ярлыки:"; Flags: checkedonce
 Name: "autostart"; Description: "Запускать Рядом при входе в Windows (в трее)"; GroupDescription: "Автозапуск:"; Flags: unchecked
+Name: "firewall"; Description: "Добавить правила брандмауэра Windows (один раз, потребуется подтверждение администратора)"; GroupDescription: "Сеть:"; Flags: checkedonce
 
 [Files]
 Source: "{#MySource}"; DestDir: "{app}"; DestName: "Ryadom.exe"; Flags: ignoreversion
@@ -97,6 +98,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   RunValue: String;
+  ResultCode: Integer;
 begin
   if CurStep = ssPostInstall then
   begin
@@ -105,6 +107,13 @@ begin
       RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom', RunValue)
     else
       RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
+    if (not WizardSilent) and WizardIsTaskSelected('firewall') then
+    begin
+      if not ShellExec('runas', ExpandConstant('{app}\Ryadom.exe'), '--install-firewall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+        Log('Firewall helper was not started (UAC declined).')
+      else if ResultCode <> 0 then
+        Log('Firewall helper failed with code ' + IntToStr(ResultCode) + '.');
+    end;
   end;
 end;
 
