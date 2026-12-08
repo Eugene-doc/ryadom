@@ -102,4 +102,139 @@
     new MutationObserver(syncAvatar).observe(source, { childList: true, characterData: true, subtree: true });
   }
   syncAvatar();
+
+  /* Theme */
+  const themeButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
+  const themeMedia = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  let themeMode = 'system';
+  try { themeMode = localStorage.getItem('ryadom-theme') || 'system'; } catch (e) {}
+  function resolvedTheme(mode) {
+    return mode === 'system' ? (themeMedia && themeMedia.matches ? 'dark' : 'light') : mode;
+  }
+  function applyTheme(mode, remember) {
+    themeMode = mode;
+    const actual = resolvedTheme(mode);
+    document.documentElement.dataset.theme = actual;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', actual === 'dark' ? '#0e1110' : '#f4f5f2');
+    themeButtons.forEach((button) => {
+      const active = button.dataset.themeChoice === mode;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (remember) { try { localStorage.setItem('ryadom-theme', mode); } catch (e) {} }
+  }
+  themeButtons.forEach((button) => {
+    button.addEventListener('click', () => applyTheme(button.dataset.themeChoice, true));
+  });
+  if (themeMedia) {
+    const onScheme = () => { if (themeMode === 'system') applyTheme('system', false); };
+    if (themeMedia.addEventListener) themeMedia.addEventListener('change', onScheme);
+    else if (themeMedia.addListener) themeMedia.addListener(onScheme);
+  }
+  applyTheme(themeMode, false);
+
+  /* Command palette */
+  const palette = document.getElementById('command-palette');
+  const commandInput = document.getElementById('command-input');
+  const commandResults = document.getElementById('command-results');
+  let commandItems = [];
+  let commandIndex = 0;
+  let paletteReturnFocus = null;
+
+  function callGlobal(name, fallback) {
+    try {
+      if (typeof window[name] === 'function') return window[name]();
+    } catch (e) {}
+    if (fallback) fallback();
+  }
+
+  function commands() {
+    return [
+      { label: 'Свои устройства', hint: 'Общая лента', icon: 'chat', run: () => { if (typeof window.switchChat === 'function') window.switchChat('legacy'); } },
+      { label: 'Новый личный диалог', hint: 'Только два устройства', icon: 'lock', run: () => callGlobal('openPrivateDialog') },
+      { label: 'Новая группа', hint: 'Пригласить несколько', icon: 'users', run: () => callGlobal('openGroupDialog') },
+      { label: 'Подключить устройство', hint: 'Код и адрес', icon: 'link', run: () => openSettingsSafe() },
+      { label: 'Настройки', hint: 'Устройства и безопасность', icon: 'settings', run: () => openSettingsSafe() },
+      { label: 'Файлы', hint: 'Папка загрузок', icon: 'download', run: () => openDownloadsSafe() },
+      { label: 'Проверить обновления', hint: 'Версия и установка', icon: 'download', run: () => callGlobal('checkUpdatesFromApp') }
+    ];
+  }
+
+  function renderCommands() {
+    if (!commandResults) return;
+    const query = (commandInput ? commandInput.value : '').trim().toLocaleLowerCase('ru');
+    commandItems = commands().filter((item) => !query || (item.label + ' ' + item.hint).toLocaleLowerCase('ru').includes(query));
+    commandIndex = Math.min(commandIndex, Math.max(0, commandItems.length - 1));
+    commandResults.replaceChildren();
+    if (!commandItems.length) {
+      const empty = document.createElement('div');
+      empty.className = 'command-empty';
+      empty.textContent = 'Ничего не найдено';
+      commandResults.append(empty);
+      return;
+    }
+    commandItems.forEach((item, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'command-result' + (index === commandIndex ? ' selected' : '');
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-selected', index === commandIndex ? 'true' : 'false');
+      button.innerHTML = '<svg><use href="#i-' + item.icon + '"/></svg><span></span><small></small>';
+      button.querySelector('span').textContent = item.label;
+      button.querySelector('small').textContent = item.hint;
+      button.addEventListener('click', () => runCommand(index));
+      button.addEventListener('mousemove', () => { if (commandIndex !== index) { commandIndex = index; renderCommands(); } });
+      commandResults.append(button);
+    });
+  }
+
+  function openPalette() {
+    if (!palette || !commandInput) return;
+    paletteReturnFocus = document.activeElement;
+    palette.hidden = false;
+    const trigger = document.getElementById('command-trigger');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    commandInput.value = '';
+    commandIndex = 0;
+    renderCommands();
+    requestAnimationFrame(() => commandInput.focus());
+  }
+
+  function closePalette() {
+    if (!palette || palette.hidden) return;
+    palette.hidden = true;
+    const trigger = document.getElementById('command-trigger');
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    if (paletteReturnFocus && typeof paletteReturnFocus.focus === 'function') paletteReturnFocus.focus();
+  }
+
+  function runCommand(index) {
+    const item = commandItems[index];
+    if (!item) return;
+    closePalette();
+    item.run();
+  }
+
+  const commandTrigger = document.getElementById('command-trigger');
+  if (commandTrigger) commandTrigger.addEventListener('click', openPalette);
+  if (palette) {
+    palette.addEventListener('click', (event) => { if (event.target === palette) closePalette(); });
+  }
+  if (commandInput) {
+    commandInput.addEventListener('input', () => { commandIndex = 0; renderCommands(); });
+    commandInput.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') { event.preventDefault(); commandIndex = Math.min(commandIndex + 1, commandItems.length - 1); renderCommands(); }
+      else if (event.key === 'ArrowUp') { event.preventDefault(); commandIndex = Math.max(commandIndex - 1, 0); renderCommands(); }
+      else if (event.key === 'Enter') { event.preventDefault(); runCommand(commandIndex); }
+      else if (event.key === 'Escape') { event.preventDefault(); closePalette(); }
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      if (palette && !palette.hidden) closePalette();
+      else openPalette();
+    }
+  });
 })();

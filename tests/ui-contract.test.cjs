@@ -51,8 +51,14 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /class="context-panel"/);
  assert.match(html, /class="status-strip"/);
  assert.match(html, /class="mobile-nav"/);
+ assert.match(html, /id="command-palette"/);
+ assert.match(html, /id="command-input"/);
+ assert.match(html, /id="command-results"/);
+ assert.match(html, /id="command-trigger"/);
+ assert.match(html, /data-theme-choice="dark"/);
  assert.match(fs.readFileSync(path.join(root, 'public/shell.css'), 'utf8'), /\.app\.app-shell/);
- assert.match(fs.readFileSync(path.join(root, 'public/ui-shell.js'), 'utf8'), /data-rail/);
+ assert.match(fs.readFileSync(path.join(root, 'public/ui-shell.js'), 'utf8'), /openPalette/);
+ assert.match(fs.readFileSync(path.join(root, 'public/ui-shell.js'), 'utf8'), /applyTheme/);
  assert.match(js, /createGroup/);
  assert.match(js, /respondInvitation/);
  assert.match(js, /decryptGroupMessage/);

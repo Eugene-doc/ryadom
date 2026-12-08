@@ -81,3 +81,32 @@ dialog.settings-dialog::backdrop {
   .settings-dialog .dialog-body { padding: 16px 18px 24px; }
   .settings-dialog .pairing-box > span { font-size: 19px; letter-spacing: .1em; }
 }
+
+.theme-choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface-soft);
+}
+.theme-choice button {
+  min-height: 30px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.theme-choice button:hover { color: var(--ink); }
+.theme-choice button.active {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(17 22 20 / .06);
+}
+.settings-dialog input {
+  background: var(--surface-soft);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.settings-dialog input::placeholder { color: var(--muted); }
+.settings-dialog input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }

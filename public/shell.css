@@ -301,3 +301,92 @@
   .mobile-nav button.active { color: var(--blue); background: var(--blue-soft); }
   .mobile-nav svg { width: 19px; height: 19px; }
 }
+
+/* Global theme bridge over the legacy stylesheet. */
+body { background: var(--bg); color: var(--ink); }
+
+/* Command palette */
+.command-palette {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(15vh, 120px) 18px 24px;
+  background: rgb(17 22 20 / .30);
+  backdrop-filter: blur(3px);
+}
+.command-palette[hidden] { display: none !important; }
+.command-panel {
+  width: 560px;
+  max-width: 100%;
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: var(--shadow-window);
+}
+.command-input-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.command-input-row svg { width: 18px; height: 18px; }
+.command-input-row input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+}
+.command-input-row input::placeholder { color: var(--muted); }
+.command-input-row kbd {
+  font: 10px var(--mono);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
+}
+.command-results { overflow: auto; padding: 6px; }
+.command-result {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  font-size: 12px;
+}
+.command-result:hover, .command-result.selected { background: var(--blue-soft); }
+.command-result svg { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.command-result.selected svg { color: var(--blue); }
+.command-result span { flex: 1; }
+.command-result small { color: var(--muted); font-size: 10px; }
+.command-empty { padding: 24px 12px; color: var(--muted); font-size: 12px; text-align: center; }
+.command-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+}
+@media (max-width: 600px) {
+  .command-palette { padding: 10vh 10px 16px; }
+  .command-panel { max-height: 76vh; }
+  .command-foot span:last-child { display: none; }
+}
