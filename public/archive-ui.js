@@ -9,6 +9,15 @@
  const viewDialog = document.getElementById('archive-view-dialog');
  const viewContent = document.getElementById('archive-view-content');
  const closeView = document.getElementById('close-archive-view');
+ const exportDialog = document.getElementById('archive-export-dialog');
+ const chatChoices = document.getElementById('archive-chat-choices');
+ const includeFiles = document.getElementById('archive-include-files');
+ const passwordInput = document.getElementById('archive-password');
+ const passwordConfirm = document.getElementById('archive-password-confirm');
+ const exportStatus = document.getElementById('archive-export-status');
+ const exportRun = document.getElementById('archive-export-run');
+ const exportCancel = document.getElementById('archive-export-cancel');
+ const closeExport = document.getElementById('close-archive-export');
  if (!archiveSection || !exportButton || !importInput || !archiveList || !viewDialog) return;
 
  const byteText = (n) => n < 1024 ? n + ' Б' : n < 1024 * 1024 ? (n / 1024).toFixed(0) + ' КБ' : (n / 1024 / 1024).toFixed(1) + ' МБ';
@@ -52,30 +61,36 @@
   return list;
  }
 
- async function exportCurrent() {
+ function archiveRoomTitle(room) { return room.type === 'group' ? (room.title || 'Группа') : room.type === 'private' ? chatTitle(room) : 'Свои устройства'; }
+ function openExportDialog() {
   if (!me || !me.host) return toast('Экспорт доступен на главном устройстве');
-  const room = chatMeta();
-  if (!room) return toast('Выберите чат');
   if (!window.RyadomArchive) return toast('Модуль архива не загрузился');
-  const password = askPassword('Пароль архива');
-  if (!password) return;
-  exportButton.disabled = true;
-  exportButton.textContent = 'Готовим…';
-  try {
+  const rooms = chats.filter((room) => room && (room.type !== 'legacy' || room.id === 'legacy'));
+  if (!rooms.some((room) => room.id === 'legacy')) rooms.unshift({ id: 'legacy', type: 'legacy', title: 'Свои устройства' });
+  chatChoices.replaceChildren();
+  if (!rooms.length) return toast('Нет доступных чатов');
+  for (const room of rooms) {
+   const label = document.createElement('label');
+   const input = document.createElement('input'); input.type = 'checkbox'; input.value = room.id; input.checked = room.id === activeChatId;
+   label.append(input, document.createTextNode(archiveRoomTitle(room)));
+   chatChoices.append(label);
+  }
+  includeFiles.checked = true; passwordInput.value = ''; passwordConfirm.value = ''; exportStatus.textContent = '';
+  exportDialog.showModal();
+  setTimeout(() => passwordInput.focus(), 30);
+ }
+ async function buildArchive(password, rooms, withFiles) {
+  const manifest = { format: 1, protocol: 6, createdAt: new Date().toISOString(), chats: [], messages: 0, files: [] };
+  const entries = [];
+  let totalFiles = 0;
+  for (const room of rooms) {
+   exportStatus.textContent = 'Читаем ' + archiveRoomTitle(room) + '…';
    const list = await allMessages(room);
-   const manifest = {
-    format: 1,
-    protocol: 6,
-    createdAt: new Date().toISOString(),
-    chat: { id: room.id, type: room.type, title: room.title || (room.type === 'private' ? 'Личный чат' : 'Группа') },
-    messages: list.length,
-    files: []
-   };
-   const entries = [];
-   let totalFiles = 0;
+   manifest.chats.push({ id: room.id, type: room.type, title: archiveRoomTitle(room), messages: list.length });
+   manifest.messages += list.length;
    for (const message of list) {
     let fileRecord = null;
-    if (message.file) {
+    if (message.file && withFiles) {
      if (room.type !== 'private') throw new Error('Архив вложений групп пока не поддерживается');
      const key = await ensureChatKey(room);
      const blob = await decryptPrivateFile(message, key, room);
@@ -85,25 +100,38 @@
      const index = entries.length;
      entries.push({ type: 'file', bytes });
      fileRecord = { entry: index, name: message.fileMeta?.name || 'file', mime: message.fileMeta?.mime || 'application/octet-stream', size: bytes.length };
-     manifest.files.push({ messageId: message.id, name: fileRecord.name, mime: fileRecord.mime, size: bytes.length, entry: index });
+     manifest.files.push({ chatId: room.id, messageId: message.id, name: fileRecord.name, mime: fileRecord.mime, size: bytes.length, entry: index });
     }
     entries.push({ type: 'message', bytes: new TextEncoder().encode(JSON.stringify({
-     id: message.id, deviceId: message.deviceId, deviceName: message.deviceName, created: message.created,
+     chatId: room.id, id: message.id, deviceId: message.deviceId, deviceName: message.deviceName, created: message.created,
      seq: message.seq, text: message.file ? '' : (message.plain || ''), file: fileRecord
     })) });
    }
-   const bytes = await window.RyadomArchive.create({ password, manifest, entries });
+  }
+  exportStatus.textContent = 'Шифруем архив…';
+  return window.RyadomArchive.create({ password, manifest, entries });
+ }
+ async function runExport() {
+  if (!me || !me.host) return toast('Экспорт доступен на главном устройстве');
+  const rooms = Array.from(chatChoices.querySelectorAll('input:checked')).map((input) => chats.find((room) => room.id === input.value) || (input.value === 'legacy' ? { id: 'legacy', type: 'legacy', title: 'Свои устройства' } : null)).filter(Boolean);
+  if (!rooms.length) return toast('Выберите хотя бы один чат');
+  const password = passwordInput.value;
+  if (password.length < 10) return toast('Пароль должен быть не короче 10 символов');
+  if (password !== passwordConfirm.value) return toast('Пароли не совпадают');
+  exportRun.disabled = true; exportRun.textContent = 'Готовим…';
+  try {
+   const bytes = await buildArchive(password, rooms, includeFiles.checked);
    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
    download(bytes, `ryadom-${stamp}.ryadom`);
-   toast('Архив готов: ' + manifest.messages + ' сообщений');
+   exportDialog.close();
+   toast('Архив готов');
   } catch (error) {
+   exportStatus.textContent = error.message || 'Не удалось создать архив';
    toast(error.message || 'Не удалось создать архив');
   } finally {
-   exportButton.disabled = false;
-   exportButton.textContent = 'Экспортировать чат…';
+   exportRun.disabled = false; exportRun.textContent = 'Экспортировать';
   }
  }
-
  async function importFile(file) {
   if (!me || !me.host) return toast('Импорт доступен на главном устройстве');
   if (!window.RyadomArchive) return toast('Модуль архива не загрузился');
@@ -194,7 +222,11 @@
   } catch (error) { archiveList.replaceChildren(el('p', 'archive-empty', error.message || 'Список недоступен')); }
  }
 
- exportButton.addEventListener('click', exportCurrent);
+ exportButton.addEventListener('click', openExportDialog);
+ exportRun.addEventListener('click', runExport);
+ exportCancel.addEventListener('click', () => exportDialog.close());
+ closeExport.addEventListener('click', () => exportDialog.close());
+ exportDialog.addEventListener('click', (event) => { if (event.target === exportDialog) exportDialog.close(); });
  importInput.addEventListener('change', () => { const file = importInput.files[0]; if (file) importFile(file); });
  closeView.addEventListener('click', () => viewDialog.close());
  viewDialog.addEventListener('click', (event) => { if (event.target === viewDialog) viewDialog.close(); });

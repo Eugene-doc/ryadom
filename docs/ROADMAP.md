@@ -1,6 +1,6 @@
 # Дорожная карта
 
-Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1, protocol 6, E2EE v2 и архивный viewer готовы; выборочный экспорт/импорт и 512-МБ sink — в работе.
+Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1, protocol 6, E2EE v2, выборочный экспорт и read-only viewer готовы; 512-МБ sink и релиз — в работе.
 
 Обновлено 9.12.2026: 0.8.0 Quiet Signal выпущен; следующий порядок — 0.8.1 экспорт/импорт, 0.9.0 QR, 0.10.0 большие передачи. 0.7.4 hardening остаётся отдельным патчем после стабилизации UI.
 
@@ -97,7 +97,7 @@
 - [x] **Protocol 6 + E2EE v2 текст.** Новые private-сообщения только v2, AAD с sessionId/chatId/requestId/sender/recipient/type; v1 read-only; p5 отклоняется 426. **L** — Node 58/58, Android 49/49.
 - [x] **E2EE v2 файлы.** Chunked 4 МиБ, AAD на manifest/chunk, Node/Android API, v2-скачивание; новые v1-вложения личных чатов отклоняются 400. **XL** — 9.12.2026: Node 58/58, Android 49/49; потоковый sink и лимит 512 МБ ещё не вынесены в отдельный тест.
 - [x] **Архивный UI и импорт.** Текущий чат экспортируется в `.ryadom`; host хранит ciphertext, read-only viewer, пароль при открытии; Node 58/58, Android 49/49. **L**
-- [ ] **Выборочный экспорт.** Выбор нескольких чатов/диапазона, все файлы, preflight и прогресс; сейчас только текущий чат и лимит 128 МБ. **L**
+- [x] **Выборочный экспорт.** Несколько чатов, вложения, пароль в диалоге, preflight; лимит 128 МБ до потокового sink. **L** — 9.12.2026: `archive-ui.js`, Node 58/58, Android 49/49.
 - [ ] **Host jobs.** Node/Android staging ciphertext, лимиты, TTL. **L**
 - [x] **Импорт и просмотр.** Host хранит ciphertext, список архивов, read-only viewer с паролем; не меняет активную сессию. **L** — 9.12.2026: Node/Android import API + viewer.
 - [ ] **Релиз.** Паритет Node/Android, 512 МБ, отмена/OOM, подпись, release notes. **L**

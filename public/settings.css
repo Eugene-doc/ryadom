@@ -135,3 +135,11 @@ dialog.settings-dialog::backdrop {
  .archive-view-dialog .dialog-head { padding: 18px 16px 14px; }
  .archive-view-dialog .dialog-body { padding: 14px 16px 22px; }
 }
+.archive-choice-list { display: grid; gap: 5px; margin: 12px 0; }
+.archive-choice-list label { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--ink); padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-soft); }
+.archive-choice-list input { accent-color: var(--blue); }
+.archive-check { display: flex; align-items: center; gap: 8px; font-size: 11px; margin: 12px 0; }
+.archive-check input { accent-color: var(--blue); }
+.archive-view-dialog label { font-size: 10px; color: var(--muted); display: block; margin-top: 10px; }
+.archive-view-dialog input[type="password"] { display: block; width: 100%; margin-top: 4px; background: var(--surface-soft); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; font-size: 12px; }
+.archive-view-dialog input[type="password"]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); outline: 0; }
