@@ -1,0 +1,83 @@
+/* Quiet Signal settings layer. The existing dialog keeps its IDs and showModal contract. */
+dialog.settings-dialog {
+  position: fixed;
+  inset: 18px 18px 18px auto;
+  width: 420px;
+  max-width: calc(100vw - 36px);
+  height: calc(100dvh - 36px);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: var(--shadow-window);
+}
+dialog.settings-dialog[open] { display: flex; }
+dialog.settings-dialog::backdrop {
+  background: rgb(17 22 20 / .28);
+  backdrop-filter: blur(2px);
+}
+.settings-dialog .dialog-head {
+  flex: 0 0 auto;
+  padding: 23px 22px 17px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.settings-dialog .dialog-head h2 { font-size: 22px; line-height: 1.1; letter-spacing: -.04em; font-weight: 600; margin: 5px 0 0; }
+.settings-dialog .eyebrow { color: var(--teal); font-size: 10px; }
+.settings-dialog .dialog-head .icon-button { color: var(--muted); }
+.settings-dialog .dialog-body { flex: 1 1 0; min-height: 0; overflow: auto; padding: 18px 22px 28px; }
+.settings-dialog .dialog-intro { color: var(--muted); font-size: 12px; line-height: 1.65; margin: 0 0 18px; }
+.settings-dialog .settings-section { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 17px; }
+.settings-dialog .settings-section:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.settings-dialog .settings-section h3 { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; margin: 0 0 10px; }
+.settings-dialog .settings-section h3 span { color: var(--muted); font-size: 11px; }
+.settings-dialog .field-hint { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 7px 0 0; }
+.settings-dialog .text-button { color: var(--blue); font-size: 11px; padding: 7px 0; }
+.settings-dialog .text-button.muted { color: var(--muted); }
+.settings-dialog .text-button.danger { color: var(--danger); }
+.settings-dialog .button { min-height: 32px; padding: 7px 11px; border-radius: 8px; font-size: 11px; }
+.settings-dialog .button.secondary { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.settings-dialog .button.secondary:hover { background: var(--surface-soft); }
+.settings-dialog .server-address { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px 7px 11px; margin-top: 8px; }
+.settings-dialog .server-address code { color: var(--ink); font-size: 11px; }
+.settings-dialog .pairing-label { margin-top: 18px; }
+.settings-dialog .pairing-box { border: 1px solid var(--teal); background: var(--teal-soft); border-radius: 9px; padding: 12px; }
+.settings-dialog .pairing-box > span { color: var(--teal); font: 600 20px var(--mono); letter-spacing: .13em; }
+.settings-dialog .pairing-caption { color: var(--muted); font-size: 10px; }
+.settings-dialog .server-addresses { display: grid; gap: 5px; }
+.settings-dialog .settings-device { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid var(--line); }
+.settings-dialog .settings-device:first-child { border-top: 0; }
+.settings-dialog .settings-device > svg { color: var(--muted); width: 17px; height: 17px; }
+.settings-dialog .settings-device .device-detail { flex: 1; min-width: 0; }
+.settings-dialog .settings-device strong { display: block; font-size: 12px; font-weight: 600; }
+.settings-dialog .settings-device small { display: block; color: var(--muted); font-size: 10px; margin-top: 2px; }
+.settings-dialog .settings-device .revoke { color: var(--danger); font-size: 10px; }
+.settings-dialog .rename-form { display: flex; gap: 7px; }
+.settings-dialog .rename-form input { flex: 1; min-width: 0; }
+.settings-dialog .privacy-note { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 14px; color: var(--muted); }
+.settings-dialog .privacy-note p { font-size: 10px; line-height: 1.6; }
+.settings-dialog .info-card { background: var(--surface-soft); border: 1px solid var(--line); border-radius: 9px; color: var(--muted); font-size: 11px; }
+.settings-dialog .info-card p { font-size: 11px; line-height: 1.6; }
+.settings-dialog .danger { color: var(--danger); }
+.settings-dialog .safety-number { background: var(--teal-soft); color: var(--teal); font: 600 17px var(--mono); border-radius: 9px; padding: 12px; }
+
+@media (max-width: 600px) {
+  dialog.settings-dialog {
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .settings-dialog .dialog-head { padding: 20px 18px 15px; }
+  .settings-dialog .dialog-body { padding: 16px 18px 24px; }
+  .settings-dialog .pairing-box > span { font-size: 19px; letter-spacing: .1em; }
+}
