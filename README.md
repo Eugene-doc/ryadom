@@ -1,12 +1,12 @@
-# Рядом 0.7.3
+# Рядом 0.8.0
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.7.3/Ryadom-Windows-0.7.3.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.7.3/Ryadom-Setup-0.7.3.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.7.3/Ryadom-Android-0.7.3.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.7.3)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.0/Ryadom-Windows-0.8.0.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.0/Ryadom-Setup-0.8.0.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.0/Ryadom-Android-0.8.0.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)**
 
-Portable: `Ryadom-Windows-0.7.3.exe` · установщик: `Ryadom-Setup-0.7.3.exe` · Android: `Ryadom-Android-0.7.3.apk`.
+Portable: `Ryadom-Windows-0.8.0.exe` · установщик: `Ryadom-Setup-0.8.0.exe` · Android: `Ryadom-Android-0.8.0.apk`.
 
-**[Что нового в 0.7.3](docs/releases/0.7.3.md)** — брандмауэр без стартовых окон и правила Windows при установке.
+**[Что нового в 0.8.0](docs/releases/0.8.0.md)** — Quiet Signal: новая оболочка, темы, Command Palette и боковые настройки.
 
 ## Возможности
 
@@ -48,7 +48,8 @@ Portable: `Ryadom-Windows-0.7.3.exe` · установщик: `Ryadom-Setup-0.7.
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Подробные примечания к текущему выпуску 0.7.3. |
+| [docs/releases/0.8.0.md](docs/releases/0.8.0.md) | Подробные примечания к текущему выпуску 0.8.0. |
+| [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |
 | [docs/releases/0.7.0.md](docs/releases/0.7.0.md) | Примечания к выпуску 0.7.0. |

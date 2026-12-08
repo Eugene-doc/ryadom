@@ -1,5 +1,19 @@
 # История изменений
 
+## 0.8.0 — 9 декабря 2026
+
+Quiet Signal: новая фронтенд-оболочка. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`.
+
+**Подробные примечания и файлы выпуска:** [docs/releases/0.8.0.md](docs/releases/0.8.0.md).
+
+- Рейл, контекстная панель, статус-строка, новая лента и empty state.
+- Настройки боковым листом.
+- Command Palette `Ctrl+K`.
+- Светлая, тёмная и системная темы.
+- D1 native chrome: DWM caption, dark mode, Windows 11 corners.
+- Node 47/47; Android 45/45.
+
+
 ## 0.7.3 — 7 декабря 2026
 
 Брандмауэр без стартовых предупреждений. Протокол 5; Android `versionCode 22`, Windows `0.7.3.0`.
