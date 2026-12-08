@@ -860,8 +860,9 @@ const server = http.createServer(async (req, res) => {
    if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE) throw error(413, 'Файл должен быть от 1 байта до 512 МБ');
    const requestId = String(url.searchParams.get('requestId') || crypto.randomUUID()).slice(0, 80);
    const chatId = url.searchParams.get('chatId') || 'legacy';
-   chatAccess(d, chatId);
+   const chat = chatAccess(d, chatId);
    const encrypted = url.searchParams.get('encrypted') === '1';
+   if (encrypted && chat.type === 'private' && url.searchParams.get('e2eeVersion') !== '2') throw error(400, 'Вложения в личных чатах требуют E2EE v2');
    if (db.prepare('SELECT type FROM chats WHERE id=?').get(chatId)?.type === 'group') throw error(400, 'Вложения в группах появятся в следующем обновлении');
    const encryptedMeta = encrypted ? String(url.searchParams.get('meta') || '') : '';
    if (encryptedMeta.length > 16000) throw error(400, 'Слишком большой зашифрованный заголовок файла');

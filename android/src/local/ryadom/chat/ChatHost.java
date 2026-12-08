@@ -875,7 +875,7 @@ final class ChatHost implements AutoCloseable {
   final String requestId=requested.substring(0,Math.min(requested.length(),80));
   final String chatId=request.parameter("chatId").isEmpty()?"legacy":request.parameter("chatId");requireChat(device,chatId);
   JSONObject uploadChat=chatFor(chatId);if(uploadChat!=null&&"group".equals(uploadChat.optString("type")))throw new MiniHttp.Failure(400,"Вложения в группах появятся в следующем обновлении");
-  final boolean encrypted="1".equals(request.parameter("encrypted"));String encryptedMeta=encrypted?request.parameter("meta"):"";if(encryptedMeta.length()>16000)throw new MiniHttp.Failure(400,"Слишком большой зашифрованный заголовок файла");
+  final boolean encrypted="1".equals(request.parameter("encrypted"));if(encrypted&&uploadChat!=null&&"private".equals(uploadChat.optString("type"))&&!"2".equals(request.parameter("e2eeVersion")))throw new MiniHttp.Failure(400,"Вложения в личных чатах требуют E2EE v2");String encryptedMeta=encrypted?request.parameter("meta"):"";if(encryptedMeta.length()>16000)throw new MiniHttp.Failure(400,"Слишком большой зашифрованный заголовок файла");
   JSONObject already=null;
   synchronized(this){
    JSONObject old=find(state.getJSONArray("messages"),"requestId",requestId);

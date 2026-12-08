@@ -1,6 +1,6 @@
 # Дорожная карта
 
-Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1 (format), protocol 6 и E2EE v2 для текста готовы; file v2 и export/import — в работе.
+Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1 (format), protocol 6 и E2EE v2 для текста готовы; file v2 и export/import — в работе, новые v1-файлы личных чатов блокируются.
 
 Обновлено 9.12.2026: 0.8.0 Quiet Signal выпущен; следующий порядок — 0.8.1 экспорт/импорт, 0.9.0 QR, 0.10.0 большие передачи. 0.7.4 hardening остаётся отдельным патчем после стабилизации UI.
 
@@ -95,7 +95,7 @@
 
 - [x] **Archive v1.** Контейнер `.ryadom`: PBKDF2 600k, AES-256-GCM, chunked entries, hash-chain, COMMIT; 54/54. **M**
 - [x] **Protocol 6 + E2EE v2 текст.** Новые private-сообщения только v2, AAD с sessionId/chatId/requestId/sender/recipient/type; v1 read-only; p5 отклоняется 426. **L** — Node 55/55, Android 46/46.
-- [ ] **E2EE v2 файлы.** Chunked 4 МиБ, AAD на manifest/chunk, потоковые sinks; текущие личные файлы ещё v1. **XL**
+- [ ] **E2EE v2 файлы.** Chunked 4 МиБ, AAD на manifest/chunk, потоковые sinks; новые v1-вложения личных чатов уже отклоняются 400. **XL**
 - [ ] **Клиентский экспорт.** Выбор чатов/файлов, preflight, прогресс; fail-closed. **L**
 - [ ] **Host jobs.** Node/Android staging ciphertext, лимиты, TTL. **L**
 - [ ] **Импорт и просмотр.** Постоянная read-only «Импортированная история», пароль при запуске. **L**
