@@ -29,8 +29,10 @@ const PAIR_ATTEMPTS_PER_MIN = Number(process.env.RYADOM_PAIR_ATTEMPTS_PER_MIN ||
 if (process.env.RYADOM_ROLE === 'client') { startClientProxy(); return; }
 const uploads = path.join(DATA, 'files');
 const uploadsV2 = path.join(DATA, 'files-v2');
+const importsDir = path.join(DATA, 'imports');
 fs.mkdirSync(uploads, { recursive: true });
 fs.mkdirSync(uploadsV2, { recursive: true });
+fs.mkdirSync(importsDir, { recursive: true });
 const fileUploads = new Map();
 const FILE_CHUNK = 4 * 1024 * 1024;
 const FILE_CHUNKS = 128;
@@ -48,7 +50,8 @@ db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS chat_members (chatId TEXT NOT NULL, deviceId TEXT NOT NULL, joinedAt TEXT NOT NULL, lastReadSeq INTEGER NOT NULL DEFAULT 0, joinedSeq INTEGER NOT NULL DEFAULT 0, joinOrder INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(chatId,deviceId));
  CREATE TABLE IF NOT EXISTS chat_invitations (id TEXT PRIMARY KEY, chatId TEXT NOT NULL, inviterDeviceId TEXT NOT NULL, inviteeDeviceId TEXT NOT NULL, status TEXT NOT NULL, requestId TEXT NOT NULL, createdAt TEXT NOT NULL, respondedAt TEXT, UNIQUE(chatId,inviteeDeviceId,status));
  CREATE TABLE IF NOT EXISTS message_boxes (messageId TEXT NOT NULL, deviceId TEXT NOT NULL, box TEXT NOT NULL, PRIMARY KEY(messageId,deviceId));
- CREATE TABLE IF NOT EXISTS device_keys (sessionId TEXT NOT NULL, deviceId TEXT NOT NULL, publicKey TEXT NOT NULL, algorithm TEXT NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY(sessionId,deviceId));`);
+ CREATE TABLE IF NOT EXISTS device_keys (sessionId TEXT NOT NULL, deviceId TEXT NOT NULL, publicKey TEXT NOT NULL, algorithm TEXT NOT NULL, createdAt TEXT NOT NULL, PRIMARY KEY(sessionId,deviceId));
+ CREATE TABLE IF NOT EXISTS archive_imports (id TEXT PRIMARY KEY, archiveId TEXT NOT NULL, rootDigest TEXT NOT NULL, size INTEGER NOT NULL, created TEXT NOT NULL, UNIQUE(archiveId,rootDigest));`);
 function columnExists(table, column) { try { return db.prepare(`PRAGMA table_info(${table})`).all().some(x => x.name === column); } catch { return true; } }
 if (!columnExists('files', 'deviceId')) { try { db.exec('ALTER TABLE files ADD COLUMN deviceId TEXT'); } catch {} }
 if (!columnExists('messages', 'chatId')) { try { db.exec("ALTER TABLE messages ADD COLUMN chatId TEXT NOT NULL DEFAULT 'legacy'"); } catch {} }
@@ -328,7 +331,7 @@ function sniff(file) {
  return 'application/octet-stream';
 }
 function getAsset(name) { return sea.isSea() ? Buffer.from(sea.getAsset(name)) : fs.readFileSync(path.join(__dirname, 'public', name)); }
-const assetNames = ['index.html', 'app.js', 'e2ee.js', 'style.css', 'tokens.css', 'base.css', 'shell.css', 'chat.css', 'settings.css', 'ui-shell.js', 'icon.svg'];
+const assetNames = ['index.html', 'app.js', 'e2ee.js', 'style.css', 'tokens.css', 'base.css', 'shell.css', 'chat.css', 'settings.css', 'archive.js', 'archive-ui.js', 'ui-shell.js', 'icon.svg'];
 const assets = new Map(assetNames.map(x => [x, getAsset(x)]));
 
 const clients = new Map();
@@ -1044,6 +1047,47 @@ const server = http.createServer(async (req, res) => {
     closeClients(() => true, 'logout_all');
     logEvent('logout_all', d.name, address(peer));
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(newSession(d.id)) });
+   }
+   if (route === '/api/host/imports' && req.method === 'GET') {
+    const imports = db.prepare('SELECT id,size,created FROM archive_imports ORDER BY created DESC').all();
+    return send(res, 200, { imports });
+   }
+   if (route === '/api/host/imports' && req.method === 'POST') {
+    const archiveId = String(url.searchParams.get('archiveId') || '');
+    const rootDigest = String(url.searchParams.get('rootDigest') || '');
+    const size = Number(req.headers['content-length']);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(archiveId)) throw error(400, 'Некорректный archiveId');
+    if (!rootDigest || rootDigest.length > 128 || !/^[A-Za-z0-9+/=_-]+$/.test(rootDigest)) throw error(400, 'Некорректный rootDigest');
+    if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE) throw error(413, 'Архив должен быть от 1 байта до 512 МБ');
+    const old = db.prepare('SELECT id FROM archive_imports WHERE archiveId=? AND rootDigest=?').get(archiveId, rootDigest);
+    if (old) throw error(409, 'Этот архив уже импортирован');
+    const existing = fs.readdirSync(importsDir).filter(name => name.endsWith('.part')).length;
+    if (existing > 2) throw error(429, 'Дождитесь завершения другой загрузки архива');
+    const id = crypto.randomUUID(); const tmp = path.join(importsDir, id + '.part'); const final = path.join(importsDir, id + '.ryadom');
+    try {
+     await pipeline(req, fs.createWriteStream(tmp, { flags: 'wx' }));
+     if (fs.statSync(tmp).size !== size) throw error(400, 'Передача архива прервалась');
+     fs.renameSync(tmp, final);
+     db.prepare('INSERT INTO archive_imports (id,archiveId,rootDigest,size,created) VALUES (?,?,?,?,?)').run(id, archiveId, rootDigest, size, now());
+     return send(res, 201, { id, size, created: now() });
+    } catch (e) { fs.rmSync(tmp, { force: true }); fs.rmSync(final, { force: true }); if (e.code === 'ERR_SQLITE_CONSTRAINT') throw error(409, 'Этот архив уже импортирован'); throw e; }
+   }
+   if (route.startsWith('/api/host/imports/') && req.method === 'GET' && route.endsWith('/content')) {
+    const id = route.slice('/api/host/imports/'.length, -'/content'.length);
+    const row = db.prepare('SELECT * FROM archive_imports WHERE id=?').get(id);
+    if (!row) throw error(404, 'Архив не найден');
+    const disk = path.join(importsDir, row.id + '.ryadom');
+    if (!fs.existsSync(disk)) throw error(404, 'Архив удалён');
+    res.writeHead(200, { 'Content-Type': 'application/vnd.ryadom.archive', 'Content-Length': fs.statSync(disk).size, 'Content-Disposition': 'attachment; filename="ryadom-backup.ryadom"', 'Cache-Control': 'no-store' });
+    await pipeline(fs.createReadStream(disk), res); return;
+   }
+   if (route.startsWith('/api/host/imports/') && req.method === 'DELETE') {
+    const id = route.slice('/api/host/imports/'.length);
+    const row = db.prepare('SELECT * FROM archive_imports WHERE id=?').get(id);
+    if (!row) throw error(404, 'Архив не найден');
+    db.prepare('DELETE FROM archive_imports WHERE id=?').run(id);
+    fs.rmSync(path.join(importsDir, row.id + '.ryadom'), { force: true });
+    return send(res, 200, { ok: true });
    }
    if (route === '/api/host/events' && req.method === 'GET') {
     const events = db.prepare('SELECT id,type,detail,ip,created FROM events ORDER BY id DESC LIMIT 50').all();

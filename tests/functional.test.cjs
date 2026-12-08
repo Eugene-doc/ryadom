@@ -52,6 +52,12 @@ test('browser E2E asset is served by every host', async () => {
  assert.match(await r.text(), /RyadomE2EE/);
 });
 
+test('archive asset is served by every host', async () => {
+ const r = await fetch(`${base}/archive.js`);
+ assert.equal(r.status, 200, logs);
+ assert.match(await r.text(), /RyadomArchive/);
+});
+
 test('group invitations, membership boundary and leave', async () => {
  const host = await login();
  const alice = await pair(host, 'Группа Алиса');
@@ -428,4 +434,27 @@ test('clear cancels an in-flight upload', async () => {
  assert.equal(state.data.messages.length, 0);
  assert.equal((await req('/api/chat/clear/preview', { cookie: host })).data.tempFiles, 0);
  socket.destroy();
+});
+test('host stores encrypted archive imports without decrypting them', async () => {
+ const host = await login();
+ const archiveId = '11111111-1111-4111-8111-111111111111';
+ const rootDigest = 'cm9vdC1kaWdlc3Q=';
+ const payload = Buffer.from('RYDMAR01 encrypted archive bytes');
+ const upload = await fetch(`${base}/api/host/imports?archiveId=${archiveId}&rootDigest=${encodeURIComponent(rootDigest)}`, {
+  method: 'POST', headers: { Cookie: host, 'X-Ryadom': '1', 'Content-Type': 'application/vnd.ryadom.archive' }, body: payload
+ });
+ const uploadText = await upload.text();
+ assert.equal(upload.status, 201, uploadText);
+ const item = JSON.parse(uploadText);
+ const list = await req('/api/host/imports', { cookie: host });
+ assert.equal(list.r.status, 200);
+ assert.ok(list.data.imports.some(x => x.id === item.id));
+ const content = await fetch(`${base}/api/host/imports/${item.id}/content`, { headers: { Cookie: host } });
+ assert.equal(content.status, 200);
+ assert.deepEqual(Buffer.from(await content.arrayBuffer()), payload);
+ const duplicate = await fetch(`${base}/api/host/imports?archiveId=${archiveId}&rootDigest=${encodeURIComponent(rootDigest)}`, {
+  method: 'POST', headers: { Cookie: host, 'X-Ryadom': '1', 'Content-Type': 'application/vnd.ryadom.archive' }, body: payload
+ });
+ assert.equal(duplicate.status, 409);
+ assert.equal((await req(`/api/host/imports/${item.id}`, { method: 'DELETE', cookie: host })).r.status, 200);
 });

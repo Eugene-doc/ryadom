@@ -22,7 +22,7 @@ final class ChatHost implements AutoCloseable {
  static final long MAX_FILE=512L*1024*1024;
  static final int FILE_CHUNK=4*1024*1024,FILE_CHUNKS=128;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
- final File directory,files,filesV2,stateFile;final Assets assets;final List<String> addresses;final int port;
+ final File directory,files,filesV2,importsDir,stateFile;final Assets assets;final List<String> addresses;final int port;
  final TlsIdentity tls;
  private JSONObject state;private String code;private long expires;
  private final SecureRandom random=new SecureRandom();
@@ -48,7 +48,7 @@ final class ChatHost implements AutoCloseable {
   this(dir,ips,port,a,stopRequest,"");
  }
  ChatHost(File dir,List<String> ips,int port,Assets a,Runnable stopRequest,String deviceId) throws Exception {
-  directory=dir;files=new File(dir,"files");files.mkdirs();filesV2=new File(dir,"files-v2");filesV2.mkdirs();stateFile=new File(dir,"chat.json");assets=a;addresses=new ArrayList<>(ips);this.port=port;stop=stopRequest;hostId=deviceId==null?"":deviceId;
+  directory=dir;files=new File(dir,"files");files.mkdirs();filesV2=new File(dir,"files-v2");filesV2.mkdirs();importsDir=new File(dir,"imports");importsDir.mkdirs();stateFile=new File(dir,"chat.json");assets=a;addresses=new ArrayList<>(ips);this.port=port;stop=stopRequest;hostId=deviceId==null?"":deviceId;
   nativeKey=value("RYADOM_NATIVE_KEY","");
   sessionTtl=number("RYADOM_SESSION_DAYS",30)*86400000L;
   hostTokenTtl=number("RYADOM_HOST_TOKEN_TTL_MS",120000);
@@ -67,6 +67,7 @@ final class ChatHost implements AutoCloseable {
   if(!state.has("files"))state.put("files",new JSONArray());
   if(!state.has("sessions"))state.put("sessions",new JSONArray());
   if(!state.has("events"))state.put("events",new JSONArray());
+  if(!state.has("archiveImports"))state.put("archiveImports",new JSONArray());
   if(!state.has("operations"))state.put("operations",new JSONArray());
   if(!state.has("revoked"))state.put("revoked",new JSONArray());
   if(!state.has("privateChats"))state.put("privateChats",new JSONArray());  if(!state.has("chatMembers"))state.put("chatMembers",new JSONArray());
@@ -423,7 +424,7 @@ final class ChatHost implements AutoCloseable {
   if(!request.header("origin").isEmpty()&&!request.header("origin").equals("http://"+request.header("host")))throw new MiniHttp.Failure(403,"Недопустимый источник");
   if(!request.method.equals("GET")&&!request.method.equals("HEAD")&&!request.header("x-ryadom").equals("1"))throw new MiniHttp.Failure(403,"Недопустимый запрос");
   String route=request.path;
-  if(request.method.equals("GET")&&Arrays.asList("/","/app.js","/e2ee.js","/style.css","/icon.svg").contains(route)){
+  if(request.method.equals("GET")&&Arrays.asList("/","/app.js","/e2ee.js","/archive.js","/archive-ui.js","/style.css","/tokens.css","/base.css","/shell.css","/chat.css","/settings.css","/ui-shell.js","/icon.svg").contains(route)){
    String asset=route.equals("/")?"index.html":route.substring(1);String mime=asset.endsWith(".html")?"text/html; charset=utf-8":asset.endsWith(".js")?"text/javascript; charset=utf-8":asset.endsWith(".css")?"text/css; charset=utf-8":"image/svg+xml";
    request.reply(200,mime,assets.read(asset),null);return;
   }
@@ -849,7 +850,34 @@ final class ChatHost implements AutoCloseable {
     logEvent("logout_all",device.getString("name"),remote);
     sessionReply(request,200,newSession(device),new JSONObject().put("ok",true));return;
    }
-   if(route.equals("/api/host/events")&&request.method.equals("GET")){
+   if(route.equals("/api/host/imports")&&request.method.equals("GET")){
+   JSONArray result=new JSONArray();synchronized(this){JSONArray all=state.optJSONArray("archiveImports");if(all!=null)for(int i=all.length()-1;i>=0;i--){JSONObject item=all.getJSONObject(i);result.put(new JSONObject().put("id",item.optString("id")).put("size",item.optLong("size")).put("created",item.optString("created")));}}
+   request.json(200,new JSONObject().put("imports",result).toString());return;
+  }
+  if(route.equals("/api/host/imports")&&request.method.equals("POST")){
+   String archiveId=request.parameter("archiveId"),rootDigest=request.parameter("rootDigest");long size=request.length;
+   if(!archiveId.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"))throw new MiniHttp.Failure(400,"Некорректный archiveId");
+   if(rootDigest.isEmpty()||rootDigest.length()>128||!rootDigest.matches("[A-Za-z0-9+/=_-]+"))throw new MiniHttp.Failure(400,"Некорректный rootDigest");
+   if(size<1||size>MAX_FILE)throw new MiniHttp.Failure(413,"Архив должен быть от 1 байта до 512 МБ");
+   JSONObject duplicate=null;synchronized(this){JSONArray all=state.optJSONArray("archiveImports");if(all!=null)for(int i=0;i<all.length();i++){JSONObject item=all.getJSONObject(i);if(archiveId.equals(item.optString("archiveId"))&&rootDigest.equals(item.optString("rootDigest")))duplicate=item;}}
+   if(duplicate!=null)throw new MiniHttp.Failure(409,"Этот архив уже импортирован");
+   String id=UUID.randomUUID().toString();File file=new File(importsDir,id+".ryadom");boolean done=false;
+   try{try(OutputStream out=new FileOutputStream(file)){request.transfer(out);}if(file.length()!=size)throw new MiniHttp.Failure(400,"Передача архива прервалась");final JSONObject item=new JSONObject().put("id",id).put("archiveId",archiveId).put("rootDigest",rootDigest).put("size",size).put("created",now());synchronized(this){change(next->{JSONArray all=next.getJSONArray("archiveImports");all.put(item);});}done=true;request.json(201,item.toString());}
+   finally{if(!done)file.delete();}
+   return;
+  }
+  if(route.startsWith("/api/host/imports/")&&request.method.equals("GET")&&route.endsWith("/content")){
+   String id=route.substring("/api/host/imports/".length(),route.length()-"/content".length());JSONObject item=null;
+   synchronized(this){JSONArray all=state.optJSONArray("archiveImports");if(all!=null)for(int i=0;i<all.length();i++)if(id.equals(all.getJSONObject(i).optString("id")))item=all.getJSONObject(i);}
+   if(item==null)throw new MiniHttp.Failure(404,"Архив не найден");File file=new File(importsDir,id+".ryadom");if(!file.isFile())throw new MiniHttp.Failure(404,"Архив удалён");
+   request.reply(200,"application/vnd.ryadom.archive",Files.readAllBytes(file.toPath()),Collections.singletonMap("Cache-Control","no-store"));return;
+  }
+  if(route.startsWith("/api/host/imports/")&&request.method.equals("DELETE")){
+   String id=route.substring("/api/host/imports/".length());final JSONObject[] found=new JSONObject[1];
+   synchronized(this){change(next->{JSONArray all=next.getJSONArray("archiveImports");for(int i=0;i<all.length();i++)if(id.equals(all.getJSONObject(i).optString("id"))){found[0]=all.getJSONObject(i);all.remove(i);break;}});}
+   if(found[0]==null)throw new MiniHttp.Failure(404,"Архив не найден");new File(importsDir,id+".ryadom").delete();request.json(200,"{\"ok\":true}");return;
+  }
+  if(route.equals("/api/host/events")&&request.method.equals("GET")){
     JSONArray recent=new JSONArray();
     synchronized(this){JSONArray events=state.getJSONArray("events");for(int i=events.length()-1;i>=0&&recent.length()<50;i--)recent.put(events.getJSONObject(i));}
     request.json(200,new JSONObject().put("events",recent).toString());return;

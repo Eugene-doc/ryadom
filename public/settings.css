@@ -110,3 +110,28 @@ dialog.settings-dialog::backdrop {
 }
 .settings-dialog input::placeholder { color: var(--muted); }
 .settings-dialog input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.archive-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.archive-import { display: inline-flex; align-items: center; cursor: pointer; }
+.archive-list { display: grid; gap: 6px; margin-top: 12px; }
+.archive-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.archive-row:first-child { border-top: 0; }
+.archive-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archive-row small { color: var(--muted); }
+.archive-empty { color: var(--muted); font-size: 11px; }
+.archive-view-dialog { position: fixed; inset: 5vh 50% auto auto; transform: translateX(50%); width: min(620px, calc(100vw - 24px)); height: min(78vh, 720px); margin: 0; padding: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow-window); }
+.archive-view-dialog[open] { display: flex; }
+.archive-view-dialog::backdrop { background: rgb(17 22 20 / .32); backdrop-filter: blur(2px); }
+.archive-view-dialog .dialog-head { flex: 0 0 auto; padding: 20px 22px 15px; border-bottom: 1px solid var(--line); }
+.archive-view-dialog .dialog-head h2 { font-size: 22px; margin: 5px 0 0; }
+.archive-view-dialog .dialog-body { flex: 1 1 0; min-height: 0; overflow: auto; padding: 16px 22px 26px; }
+.archive-view-meta { color: var(--muted); font-size: 11px; margin: 0 0 14px; }
+.archive-view-message { padding: 9px 0; border-top: 1px solid var(--line); }
+.archive-view-message:first-of-type { border-top: 0; }
+.archive-view-message strong { display: block; color: var(--muted); font-size: 10px; font-weight: 600; margin-bottom: 3px; }
+.archive-view-message p { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.archive-view-message button { margin-top: 5px; }
+@media (max-width: 600px) {
+ .archive-view-dialog { inset: 0; transform: none; width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+ .archive-view-dialog .dialog-head { padding: 18px 16px 14px; }
+ .archive-view-dialog .dialog-body { padding: 14px 16px 22px; }
+}
