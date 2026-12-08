@@ -302,3 +302,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .ghost-stack .ghost-line { margin: 5px 0; }
 .ghost-message { height: 34px; border-radius: 8px; margin: 10px 0; background: var(--surface); border: 1px solid var(--line); }
 .ghost-message.own { margin-left: 32%; background: var(--blue-soft); border-color: transparent; }
+@media (max-height: 790px) {
+  .settings-footer { display: none; }
+}
