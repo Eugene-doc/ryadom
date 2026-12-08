@@ -191,11 +191,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 /* ===== settings sheet ===== */
 .scrim { position: fixed; inset: 0; background: rgb(17 22 20 / .28); z-index: 5; }
 .settings-layer { position: fixed; inset: 18px; z-index: 6; pointer-events: none; }
-.settings-sheet { pointer-events: auto; width: 420px; height: calc(100vh - 36px); margin-left: auto; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow-window); overflow: hidden; }
-.settings-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 22px 18px; border-bottom: 1px solid var(--line); }
+.settings-sheet { pointer-events: auto; width: 420px; height: calc(100vh - 36px); margin-left: auto; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow-window); overflow: hidden; }
+.settings-head { flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 24px 22px 18px; border-bottom: 1px solid var(--line); }
 .settings-head h2 { font-size: 22px; line-height: 1.15; letter-spacing: -.04em; margin: 4px 0 0; font-weight: 600; }
 .settings-head .icon-button { margin-top: -4px; }
-.settings-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 22px 28px; }
+.settings-body { flex: 1 1 0; min-height: 0; overflow: auto; contain: paint; padding: 18px 22px 28px; }
 .settings-section { padding: 0 0 19px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
 .settings-section:last-child { border-bottom: 0; }
 .settings-section h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin: 0 0 10px; }
@@ -216,7 +216,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .settings-action span { display: flex; align-items: center; gap: 8px; }
 .settings-action svg { width: 16px; height: 16px; color: var(--muted); }
 .settings-action .muted { color: var(--muted); font-size: 12px; }
-.settings-footer { flex: none; padding: 12px 22px 18px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.settings-footer { flex: 0 0 auto; padding: 12px 22px 18px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 12px; }
 .settings-footer button { color: var(--danger); font-size: 12px; min-height: 30px; padding: 6px 8px; border-radius: 6px; }
 
 /* ===== mobile ===== */
@@ -275,6 +275,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .rail { display: none; }
   .conversation-head { padding: 16px 14px 12px; }
   .status-strip { padding: 0 14px; }
+  .status-strip .ephemeral { display: none; }
   .thread { padding: 10px 14px 6px; }
   .composer-wrap { padding: 6px 12px 10px; }
   .head-actions .button:not(.primary) { display: none; }
@@ -285,7 +286,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .settings-sheet { width: 100%; height: 100dvh; border-radius: 0; border: 0; }
   .settings-head { padding: 20px 18px 16px; }
   .settings-body { padding: 16px 18px 24px; }
-  .settings-footer { padding: 12px 18px 20px; }
+  .settings-footer { display: none; }
 }
 
 /* ===== settings background skeleton ===== */
