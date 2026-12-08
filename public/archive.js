@@ -11,20 +11,24 @@
  const MAGIC = new Uint8Array([82, 89, 68, 77, 65, 82, 48, 49]); // RYDMAR01
  const ZERO_HASH = new Uint8Array(32);
  const DEFAULT_ITERATIONS = 600000;
+ const MIN_ITERATIONS = 600000;
+ const MAX_ITERATIONS = 2000000;
  const DEFAULT_CHUNK_BYTES = 1024 * 1024;
  const MAX_HEADER_BYTES = 64 * 1024;
  const MAX_FRAME_EXTRA = 64 * 1024;
  const MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
  const MAX_ENTRIES = 1000000;
- const MIN_ITERATIONS = 1;
- const MAX_ITERATIONS = 2000000;
+ const MAX_ENTRY_BYTES = 512 * 1024 * 1024;
  const webcrypto = root.crypto || (typeof require === 'function' ? require('node:crypto').webcrypto : null);
 
  function hasCrypto() { return !!(webcrypto && webcrypto.subtle && webcrypto.getRandomValues); }
  function randomBytes(length) { const out = new Uint8Array(length); webcrypto.getRandomValues(out); return out; }
  function randomId() {
-  if (webcrypto.randomUUID) return webcrypto.randomUUID();
-  return Array.from(randomBytes(16), (b) => b.toString(16).padStart(2, '0')).join('');
+  const bytes = randomBytes(16);
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
  }
  function toBytes(value) {
   if (value instanceof Uint8Array) return value;
@@ -102,24 +106,13 @@
   return concat([headerHash, u64(index), previousHash]);
  }
  async function frameHash(nonce, ciphertext) { return sha256(concat([nonce, ciphertext])); }
-
+ function validIterations(value) {
+  return Number.isInteger(value) && value >= MIN_ITERATIONS && value <= MAX_ITERATIONS;
+}
  function headerObject(iterations, salt, chunkBytes, archiveId) {
-  return {
-   format: 1,
-   protocol: 5,
-   cipher: 'AES-256-GCM',
-   kdf: 'PBKDF2-HMAC-SHA256',
-   iterations,
-   salt: base64(salt),
-   chunkBytes,
-   archiveId
-  };
- }
- function writeHeader(header, salt) {
-  const bytes = encoder.encode(JSON.stringify(header));
-  if (bytes.length > MAX_HEADER_BYTES) fail('Заголовок архива слишком большой');
-  return { headerBytes: bytes, salt };
- }
+  return { format: 1, protocol: 5, cipher: 'AES-256-GCM', kdf: 'PBKDF2-HMAC-SHA256', iterations, salt: base64(salt), chunkBytes, archiveId };
+}
+ function frameLimit(chunkBytes) { return Math.max(chunkBytes, MAX_MANIFEST_BYTES) + MAX_FRAME_EXTRA; }
 
  async function create(options) {
   if (!hasCrypto()) fail('WebCrypto недоступен');
@@ -130,20 +123,21 @@
   const entries = Array.isArray(opts.entries) ? opts.entries : [];
   if (entries.length > MAX_ENTRIES) fail('Слишком много записей');
   const iterations = opts.iterations === undefined ? DEFAULT_ITERATIONS : Number(opts.iterations);
-  if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS) fail('Некорректное число итераций');
+  if (!validIterations(iterations)) fail('Некорректное число итераций');
   const chunkBytes = opts.chunkBytes === undefined ? DEFAULT_CHUNK_BYTES : Number(opts.chunkBytes);
   if (!Number.isInteger(chunkBytes) || chunkBytes < 1024 || chunkBytes > 16 * 1024 * 1024) fail('Некорректный размер chunk');
-  const maxFrame = chunkBytes + MAX_FRAME_EXTRA;
   const salt = randomBytes(16);
-  const archiveId = opts.archiveId || randomId();
+  const archiveId = randomId();
   const header = headerObject(iterations, salt, chunkBytes, archiveId);
-  const { headerBytes } = writeHeader(header, salt);
+  const headerBytes = encoder.encode(JSON.stringify(header));
+  if (headerBytes.length > MAX_HEADER_BYTES) fail('Заголовок архива слишком большой');
   const headerHash = await sha256(headerBytes);
   const key = await deriveKey(opts.password, salt, iterations);
   const frames = [];
   let previousHash = ZERO_HASH;
   let index = 0;
   let entryBytes = 0;
+  let entryCount = 0;
 
   async function addFrame(plaintext) {
    const nonce = randomBytes(12);
@@ -152,10 +146,9 @@
     key,
     plaintext
    ));
-   if (ciphertext.length > maxFrame) fail('Фрейм больше допустимого размера');
-   const hash = await frameHash(nonce, ciphertext);
+   if (ciphertext.length > frameLimit(chunkBytes)) fail('Фрейм больше допустимого размера');
    frames.push(concat([u32(ciphertext.length), nonce, ciphertext]));
-   previousHash = hash;
+   previousHash = await frameHash(nonce, ciphertext);
    index++;
   }
 
@@ -165,12 +158,19 @@
    if (!type.length || type.length > 255) fail('Некорректный тип записи');
    const bytes = toBytes(entry && entry.bytes);
    entryBytes += bytes.length;
-   await addFrame(concat([new Uint8Array([1]), new Uint8Array([type.length]), type, bytes]));
+   const count = Math.max(1, Math.ceil(bytes.length / chunkBytes));
+   for (let chunkIndex = 0; chunkIndex < count; chunkIndex++) {
+    const start = chunkIndex * chunkBytes;
+    const end = Math.min(bytes.length, start + chunkBytes);
+    const last = chunkIndex === count - 1 ? 1 : 0;
+    const head = concat([new Uint8Array([1]), u32(entryCount), u32(chunkIndex), new Uint8Array([last, type.length]), type]);
+    await addFrame(concat([head, bytes.subarray(start, end)]));
+   }
+   entryCount++;
   }
   const root = previousHash;
-  const commit = encoder.encode(JSON.stringify({ frames: frames.length + 1, bytes: entryBytes, root: base64(root) }));
+  const commit = encoder.encode(JSON.stringify({ frames: frames.length + 1, entries: entryCount, bytes: entryBytes, root: base64(root) }));
   await addFrame(concat([new Uint8Array([2]), commit]));
-
   return concat([MAGIC, u32(headerBytes.length), headerBytes, ...frames]);
  }
 
@@ -190,12 +190,13 @@
   try { header = JSON.parse(decoder.decode(headerBytes)); } catch { fail('Заголовок архива повреждён'); }
   if (!header || header.format !== 1 || header.protocol !== 5 || header.cipher !== 'AES-256-GCM' || header.kdf !== 'PBKDF2-HMAC-SHA256') fail('Неподдерживаемый формат архива');
   const iterations = Number(header.iterations);
-  if (!Number.isInteger(iterations) || iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS) fail('Некорректное число итераций');
+  if (!validIterations(iterations)) fail('Некорректное число итераций');
+  if (typeof header.archiveId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(header.archiveId)) fail('Некорректный archiveId');
   const salt = fromBase64(header.salt);
   if (salt.length !== 16) fail('Некорректная соль');
   const chunkBytes = Number(header.chunkBytes);
   if (!Number.isInteger(chunkBytes) || chunkBytes < 1024 || chunkBytes > 16 * 1024 * 1024) fail('Некорректный размер chunk');
-  const maxFrame = chunkBytes + MAX_FRAME_EXTRA;
+  const maxFrame = frameLimit(chunkBytes);
   const headerHash = await sha256(headerBytes);
   const key = await deriveKey(password, salt, iterations);
   let offset = 12 + headerLength;
@@ -203,8 +204,8 @@
   let index = 0;
   let manifest = null;
   let commit = null;
+  const builders = new Map();
   const entries = [];
-  let plainBytes = 0;
 
   while (offset < input.length) {
    if (offset + 4 > input.length) fail('Архив обрезан');
@@ -223,7 +224,6 @@
      ciphertext
     ));
    } catch { fail('Неверный пароль или архив повреждён'); }
-   const hash = await frameHash(nonce, ciphertext);
    if (commit) fail('После COMMIT есть лишние данные');
    if (plaintext.length < 1) fail('Пустой фрейм');
    const kind = plaintext[0];
@@ -232,28 +232,47 @@
     try { manifest = JSON.parse(decoder.decode(plaintext.subarray(1))); } catch { fail('Manifest повреждён'); }
    } else if (kind === 1) {
     if (!manifest) fail('Запись до manifest');
-    if (plaintext.length < 3) fail('Запись обрезана');
-    const typeLength = plaintext[1];
-    if (typeLength < 1 || 2 + typeLength > plaintext.length) fail('Некорректный тип записи');
-    const type = decoder.decode(plaintext.subarray(2, 2 + typeLength));
-    const entryBytes = plaintext.subarray(2 + typeLength);
-    entries.push({ type, bytes: entryBytes });
-    plainBytes += entryBytes.length;
-    if (entries.length > (opts.maxEntries || MAX_ENTRIES)) fail('Слишком много записей');
+    if (plaintext.length < 12) fail('Запись обрезана');
+    const entryIndex = new DataView(plaintext.buffer, plaintext.byteOffset + 1, 4).getUint32(0, false);
+    const chunkIndex = new DataView(plaintext.buffer, plaintext.byteOffset + 5, 4).getUint32(0, false);
+    const last = plaintext[9];
+    const typeLength = plaintext[10];
+    if (last > 1 || typeLength < 1 || 11 + typeLength > plaintext.length) fail('Некорректный заголовок записи');
+    const type = decoder.decode(plaintext.subarray(11, 11 + typeLength));
+    const chunk = plaintext.subarray(11 + typeLength);
+    let builder = builders.get(entryIndex);
+    if (!builder) {
+     if (chunkIndex !== 0) fail('Пропущено начало записи');
+     builder = { type, chunks: [], bytes: 0, done: false };
+     builders.set(entryIndex, builder);
+    }
+    if (builder.done || builder.type !== type || chunkIndex !== builder.chunks.length) fail('Нарушен порядок записи');
+    builder.chunks.push(chunk);
+    builder.bytes += chunk.length;
+    if (last) builder.done = true;
+    if (builder.bytes > MAX_ENTRY_BYTES) fail('Запись слишком большая');
    } else if (kind === 2) {
     if (commit) fail('Повторный COMMIT');
     try { commit = JSON.parse(decoder.decode(plaintext.subarray(1))); } catch { fail('COMMIT повреждён'); }
-    if (!commit || commit.frames !== index + 1 || commit.bytes !== plainBytes) fail('COMMIT не совпадает');
+    if (!commit || commit.frames !== index + 1 || !Number.isInteger(commit.entries) || commit.entries < 0 || commit.entries > MAX_ENTRIES) fail('COMMIT не совпадает');
     if (!sameBytes(fromBase64(commit.root), previousHash)) fail('Корень архива не совпадает');
    } else fail('Неизвестный тип фрейма');
-   previousHash = hash;
+   previousHash = await frameHash(nonce, ciphertext);
    index++;
-   if (index > (opts.maxFrames || MAX_ENTRIES + 2)) fail('Слишком много фреймов');
+   if (index > (opts.maxFrames || MAX_ENTRIES * 2 + 2)) fail('Слишком много фреймов');
   }
   if (!manifest) fail('В архиве нет manifest');
   if (!commit) fail('В архиве нет COMMIT');
+  let total = 0;
+  for (let i = 0; i < commit.entries; i++) {
+   const builder = builders.get(i);
+   if (!builder || !builder.done) fail('Запись не завершена');
+   total += builder.bytes;
+   entries.push({ type: builder.type, bytes: concat(builder.chunks) });
+  }
+  if (builders.size !== commit.entries || total !== commit.bytes) fail('COMMIT не совпадает');
   return { header, manifest, entries, commit, archiveId: header.archiveId };
  }
 
- return { create, open, constants: { DEFAULT_ITERATIONS, DEFAULT_CHUNK_BYTES, MAX_HEADER_BYTES, MAX_ENTRIES } };
+ return { create, open, constants: { DEFAULT_ITERATIONS, MIN_ITERATIONS, DEFAULT_CHUNK_BYTES, MAX_HEADER_BYTES, MAX_ENTRIES } };
 });
