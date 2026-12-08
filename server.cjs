@@ -28,7 +28,12 @@ const MAX_PENDING = Number(process.env.RYADOM_MAX_PENDING || 5);
 const PAIR_ATTEMPTS_PER_MIN = Number(process.env.RYADOM_PAIR_ATTEMPTS_PER_MIN || 8);
 if (process.env.RYADOM_ROLE === 'client') { startClientProxy(); return; }
 const uploads = path.join(DATA, 'files');
+const uploadsV2 = path.join(DATA, 'files-v2');
 fs.mkdirSync(uploads, { recursive: true });
+fs.mkdirSync(uploadsV2, { recursive: true });
+const fileUploads = new Map();
+const FILE_CHUNK = 4 * 1024 * 1024;
+const FILE_CHUNKS = 128;
 const db = new DatabaseSync(path.join(DATA, 'chat.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;
  CREATE TABLE IF NOT EXISTS devices (id TEXT PRIMARY KEY, name TEXT NOT NULL, token TEXT UNIQUE NOT NULL, host INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
@@ -155,6 +160,11 @@ function error(status, message) { return Object.assign(new Error(message), { sta
 function send(res, status, data, headers = {}) {
  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...headers });
  res.end(JSON.stringify(data));
+}
+async function rawBody(req, max) {
+ let size = 0; const chunks = [];
+ for await (const chunk of req) { size += chunk.length; if (size > max) throw error(413, 'Слишком большой чанк'); chunks.push(chunk); }
+ return Buffer.concat(chunks);
 }
 async function json(req) {
  let size = 0; const chunks = [];
@@ -358,6 +368,7 @@ function clearEphemeralData() {
   for (const name of fs.readdirSync(uploads)) {
    try { fs.rmSync(path.join(uploads, name), { force: true, recursive: true }); } catch { pending = true; }
   }
+  try { for (const name of fs.readdirSync(uploadsV2)) fs.rmSync(path.join(uploadsV2, name), { force: true, recursive: true }); } catch { pending = true; }
  } catch { pending = true; }
  db.exec("DELETE FROM messages; DELETE FROM files; DELETE FROM operations; DELETE FROM chat_members; DELETE FROM chat_invitations; DELETE FROM message_boxes; DELETE FROM device_keys; DELETE FROM chats WHERE id<>'legacy';");
  db.prepare('UPDATE chats SET revision=0,deletionRevision=0,epoch=0 WHERE id=?').run('legacy');
@@ -793,7 +804,7 @@ const server = http.createServer(async (req, res) => {
    } catch (e) { db.exec('ROLLBACK'); throw e; }
    let cleanupPending = false;
    if (fileRow) {
-    try { fs.rmSync(path.join(uploads, fileRow.id), { force: true }); db.prepare('DELETE FROM files WHERE id=?').run(fileRow.id); freedBytes = fileRow.size; }
+    try { fs.rmSync(path.join(uploads, fileRow.id), { force: true }); fs.rmSync(path.join(uploadsV2, fileRow.id), { recursive: true, force: true }); db.prepare('DELETE FROM files WHERE id=?').run(fileRow.id); freedBytes = fileRow.size; }
     catch { cleanupPending = true; }
    }
    logEvent('message_deleted', id, address(peer));
@@ -891,6 +902,75 @@ const server = http.createServer(async (req, res) => {
     broadcast('message', result);
     return send(res, 201, result);
    } finally { release(); uploadJobs.delete(requestId); uploadMeta.delete(requestId); activeUploads.set(d.id, Math.max(0, (activeUploads.get(d.id) || 1) - 1)); fs.rmSync(tmp, { force: true }); if (!committed) fs.rmSync(final, { force: true }); }
+  }
+  if (route === '/api/files/v2/init' && req.method === 'POST') {
+   const body = await json(req);
+   const chatId = String(body.chatId || '');
+   const chat = chatAccess(d, chatId);
+   if (chat.type !== 'private') throw error(400, 'Файлы v2 доступны только в личных чатах');
+   const requestId = String(body.requestId || '');
+   if (!/^[A-Za-z0-9._:-]{8,80}$/.test(requestId)) throw error(400, 'Некорректный requestId');
+   const old = db.prepare('SELECT * FROM messages WHERE requestId=?').get(requestId);
+   if (old) { if (old.deviceId !== d.id || old.chatId !== chatId) throw error(409, 'Повторите передачу'); return send(res, 200, { complete: true, message: message(old) }); }
+   const manifest = String(body.manifest || '');
+   if (!manifest || manifest.length > 16000) throw error(400, 'Некорректный manifest');
+   let envelope; try { envelope = JSON.parse(manifest); } catch { throw error(400, 'Некорректный manifest'); }
+   if (!envelope || envelope.v !== 2 || envelope.alg !== 'A256GCM' || !/^[A-Za-z0-9_-]{16}$/.test(String(envelope.iv || '')) || !/^[A-Za-z0-9_-]+$/.test(String(envelope.ct || ''))) throw error(400, 'Некорректный manifest');
+   const chunkSize = Number(body.chunkSize);
+   const chunkCount = Number(body.chunkCount);
+   const plainSize = Number(body.plainSize);
+   if (chunkSize !== FILE_CHUNK || !Number.isInteger(chunkCount) || chunkCount < 1 || chunkCount > FILE_CHUNKS || !Number.isSafeInteger(plainSize) || plainSize < 1 || plainSize > MAX_FILE) throw error(400, 'Некорректные параметры файла');
+   if (Math.ceil(plainSize / chunkSize) !== chunkCount) throw error(400, 'Число чанков не совпадает');
+   const recipientDeviceId = membersOf(chatId).find(id => id !== d.id);
+   if (!recipientDeviceId) throw error(400, 'Не найден второй участник диалога');
+   const uploadId = crypto.randomUUID();
+   const dir = path.join(uploadsV2, uploadId);
+   fs.mkdirSync(dir, { recursive: true });
+   const upload = { uploadId, deviceId: d.id, chatId, sessionId: chat.sessionId, recipientDeviceId, requestId, manifest, chunkSize, chunkCount, plainSize, next: 0, received: new Set(), dir };
+   fs.writeFileSync(path.join(dir, 'init.json'), JSON.stringify({ requestId, chatId, chunkSize, chunkCount, plainSize, manifest, recipientDeviceId }));
+   fileUploads.set(uploadId, upload);
+   return send(res, 201, { uploadId, chunkSize, chunkCount });
+  }
+  if (route.startsWith('/api/files/v2/') && req.method === 'PUT') {
+   const parts = route.split('/');
+   const uploadId = parts[4]; const index = Number(parts[6]);
+   const upload = fileUploads.get(uploadId);
+   if (!upload || upload.deviceId !== d.id) throw error(404, 'Передача не найдена');
+   if (!Number.isInteger(index) || index < 0 || index >= upload.chunkCount) throw error(400, 'Некорректный индекс чанка');
+   if (index < upload.next) return send(res, 200, { ok: true, index });
+   if (index !== upload.next) throw error(409, 'Чанки нужно передавать по порядку');
+   const bytes = await rawBody(req, FILE_CHUNK + 65536);
+   if (bytes.length < 16 || bytes.length > FILE_CHUNK + 65536) throw error(413, 'Некорректный размер чанка');
+   fs.writeFileSync(path.join(upload.dir, index + '.bin'), bytes);
+   upload.received.add(index); upload.next++;
+   return send(res, 200, { ok: true, index });
+  }
+  if (route.startsWith('/api/files/v2/') && req.method === 'POST' && route.endsWith('/complete')) {
+   const parts = route.split('/');
+   const uploadId = parts[4]; const upload = fileUploads.get(uploadId);
+   if (!upload || upload.deviceId !== d.id) throw error(404, 'Передача не найдена');
+   if (upload.received.size !== upload.chunkCount || upload.next !== upload.chunkCount) throw error(409, 'Не все чанки переданы');
+   let total = 0; for (let i = 0; i < upload.chunkCount; i++) total += fs.statSync(path.join(upload.dir, i + '.bin')).size;
+   const file = { id: uploadId, name: 'encrypted', mime: 'application/octet-stream', size: total, v: 2, chunkSize: upload.chunkSize, chunkCount: upload.chunkCount };
+   const result = addMessage(d, upload.manifest, file, upload.requestId, true, upload.chatId, 1, { version: 2, sessionId: upload.sessionId, recipientDeviceId: upload.recipientDeviceId, contentType: 'file' });
+   db.prepare('INSERT OR IGNORE INTO files (id,name,mime,size,deviceId,chatId,messageId,state,encrypted) VALUES (?,?,?,?,?,?,?,?,1)').run(uploadId, 'encrypted', 'application/octet-stream', total, d.id, upload.chatId, result.id, 'ready');
+   fileUploads.delete(uploadId);
+   return send(res, 201, result);
+  }
+  if (route.startsWith('/api/files/v2/') && req.method === 'GET') {
+   const parts = route.split('/');
+   const fileId = parts[4]; const index = Number(parts[6]);
+   const f = db.prepare('SELECT * FROM files WHERE id=?').get(fileId);
+   if (!f || f.state !== 'ready' || !f.messageId) throw error(404, 'Файл не найден');
+   const m = db.prepare('SELECT * FROM messages WHERE id=? AND deletedAt IS NULL').get(f.messageId);
+   if (!m) throw error(404, 'Файл не найден');
+   chatAccess(d, f.chatId);
+   let fileMeta; try { fileMeta = m.file ? JSON.parse(m.file) : null; } catch { fileMeta = null; }
+   if (!fileMeta || fileMeta.v !== 2 || !Number.isInteger(index) || index < 0 || index >= fileMeta.chunkCount) throw error(404, 'Чанк не найден');
+   const disk = path.join(uploadsV2, fileId, index + '.bin');
+   if (!fs.existsSync(disk)) throw error(404, 'Чанк удалён');
+   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(disk).size, 'Cache-Control': 'no-store' });
+   fs.createReadStream(disk).pipe(res); return;
   }
   if (route.startsWith('/files/') && ['GET', 'HEAD'].includes(req.method)) {
    const f = db.prepare('SELECT * FROM files WHERE id=?').get(route.slice(7));

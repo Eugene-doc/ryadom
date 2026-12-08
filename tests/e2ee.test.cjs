@@ -42,3 +42,16 @@ test('E2EE v2 binds private text to session, chat, request and sender', async ()
  await assert.rejects(() => e2ee.decryptPrivateV2(bobKey, box, e2ee.privateAad('session-2', 'private-a-b', 'req-2', 'alice', 'bob', 'text', '', -1, 0, 12)));
  await assert.rejects(() => e2ee.decryptPrivateV2(bobKey, { ...box, v: 1 }, aad));
 });
+test('E2EE v2 binds private file manifest and chunks', async () => {
+ const alice = await e2ee.ensureIdentity('session-3', 'alice');
+ const bob = await e2ee.ensureIdentity('session-3', 'bob');
+ const aliceKey = await e2ee.derivePrivateV2Key(alice.privateJwk, bob.publicKey, 'session-3', 'private-file', 'file');
+ const bobKey = await e2ee.derivePrivateV2Key(bob.privateJwk, alice.publicKey, 'session-3', 'private-file', 'file');
+ const manifestAad = e2ee.privateAad('session-3', 'private-file', 'req-file-1', 'alice', 'bob', 'file', 'req-file-1', -1, 0, 0);
+ const manifest = await e2ee.encryptPrivateV2(aliceKey, JSON.stringify({ name: 'test.bin', size: 64, chunkCount: 1 }), manifestAad);
+ assert.equal(JSON.parse(new TextDecoder().decode(await e2ee.decryptPrivateV2(bobKey, manifest, manifestAad))).name, 'test.bin');
+ const chunkAad = e2ee.privateAad('session-3', 'private-file', 'req-file-1', 'alice', 'bob', 'file-chunk', 'req-file-1', 0, 1, 0);
+ const chunk = await e2ee.encryptPrivateV2(aliceKey, new Uint8Array([1, 2, 3]), chunkAad);
+ assert.deepEqual([...await e2ee.decryptPrivateV2(bobKey, chunk, chunkAad)], [1, 2, 3]);
+ await assert.rejects(() => e2ee.decryptPrivateV2(bobKey, chunk, e2ee.privateAad('session-3', 'private-file', 'req-file-1', 'alice', 'bob', 'file-chunk', 'req-file-1', 1, 1, 0)));
+});

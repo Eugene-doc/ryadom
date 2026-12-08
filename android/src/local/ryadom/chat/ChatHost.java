@@ -20,14 +20,16 @@ final class ChatHost implements AutoCloseable {
  interface Mutation {void apply(JSONObject next) throws Exception;}
  static final String VERSION="0.8.0";static final int PROTOCOL=6;
  static final long MAX_FILE=512L*1024*1024;
+ static final int FILE_CHUNK=4*1024*1024,FILE_CHUNKS=128;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
- final File directory,files,stateFile;final Assets assets;final List<String> addresses;final int port;
+ final File directory,files,filesV2,stateFile;final Assets assets;final List<String> addresses;final int port;
  final TlsIdentity tls;
  private JSONObject state;private String code;private long expires;
  private final SecureRandom random=new SecureRandom();
  private final Map<MiniHttp.Request,Stream> streams=new ConcurrentHashMap<>();
  private final Map<String,Integer> deviceStreams=new HashMap<>();
  private final Map<String,long[]> attempts=new HashMap<>();
+ private final Map<String,JSONObject> v2Uploads=new java.util.concurrent.ConcurrentHashMap<>();
  private final Set<String> uploadIds=new HashSet<>();
  private final Map<String,Integer> uploads=new HashMap<>();
  private final Map<String,MiniHttp.Request> uploadRequests=new HashMap<>();
@@ -46,7 +48,7 @@ final class ChatHost implements AutoCloseable {
   this(dir,ips,port,a,stopRequest,"");
  }
  ChatHost(File dir,List<String> ips,int port,Assets a,Runnable stopRequest,String deviceId) throws Exception {
-  directory=dir;files=new File(dir,"files");files.mkdirs();stateFile=new File(dir,"chat.json");assets=a;addresses=new ArrayList<>(ips);this.port=port;stop=stopRequest;hostId=deviceId==null?"":deviceId;
+  directory=dir;files=new File(dir,"files");files.mkdirs();filesV2=new File(dir,"files-v2");filesV2.mkdirs();stateFile=new File(dir,"chat.json");assets=a;addresses=new ArrayList<>(ips);this.port=port;stop=stopRequest;hostId=deviceId==null?"":deviceId;
   nativeKey=value("RYADOM_NATIVE_KEY","");
   sessionTtl=number("RYADOM_SESSION_DAYS",30)*86400000L;
   hostTokenTtl=number("RYADOM_HOST_TOKEN_TTL_MS",120000);
@@ -405,6 +407,7 @@ final class ChatHost implements AutoCloseable {
   for(MiniHttp.Request pending:new ArrayList<>(uploadRequests.values()))try{pending.close();}catch(Exception ignored){}
   try{change(next->{next.put("messages",new JSONArray()).put("files",new JSONArray()).put("operations",new JSONArray()).put("privateChats",new JSONArray()).put("chatMembers",new JSONArray()).put("chatInvitations",new JSONArray()).put("messageBoxes",new JSONArray()).put("deviceKeys",new JSONArray());JSONObject chat=next.getJSONObject("chat");chat.put("revision",0).put("deletionRevision",0).put("epoch",0);});}catch(Exception ignored){}
   File[] local=files.listFiles();if(local!=null)for(File file:local)try{file.delete();}catch(Exception ignored){}
+  File[] localV2=filesV2.listFiles();if(localV2!=null)for(File file:localV2)deleteTree(file);
   try{new File(directory,"runtime.json").delete();}catch(Exception ignored){}
  }
  private static JSONObject operationResponse(JSONObject operation) throws Exception {
@@ -718,7 +721,7 @@ final class ChatHost implements AutoCloseable {
    long freedBytes=0;boolean cleanupPending=uploadsPending;
    for(int i=0;i<fileIds.size();i++){
     final String fileId=fileIds.get(i);File disk=new File(files,fileId);
-    try{if(disk.exists()&&!disk.delete())throw new IOException();freedBytes+=fileSizes.get(i);synchronized(this){change(next->remove(next.getJSONArray("files"),"id",fileId));}}
+    try{if(disk.exists()&&!disk.delete())throw new IOException();File diskV2=new File(filesV2,fileId);if(diskV2.exists()){deleteTree(diskV2);if(diskV2.exists())throw new IOException();}freedBytes+=fileSizes.get(i);synchronized(this){change(next->remove(next.getJSONArray("files"),"id",fileId));}}
     catch(Exception e){cleanupPending=true;}
    }
    int tempRemaining=0;for(String name:tempNames){try{if(!new File(files,name).delete()&&new File(files,name).exists())tempRemaining++;}catch(Exception e){tempRemaining++;}}
@@ -733,6 +736,59 @@ final class ChatHost implements AutoCloseable {
    if(!device.optBoolean("host"))throw new MiniHttp.Failure(403,"Операции доступны на главном устройстве");
    JSONObject operation;String id=route.substring("/api/operations/".length());synchronized(this){operation=find(state.getJSONArray("operations"),"id",id);}
    if(operation==null)throw new MiniHttp.Failure(404,"Операция не найдена");request.json(200,operationResponse(operation).toString());return;
+  }
+  if(route.equals("/api/files/v2/init")&&request.method.equals("POST")){
+   JSONObject b=body(request);String chatId=b.optString("chatId","");requireChat(device,chatId);JSONObject chat=chatFor(chatId);
+   if(chat==null||!"private".equals(chat.optString("type")))throw new MiniHttp.Failure(400,"Файлы v2 доступны только в личных чатах");
+   String requestId=b.optString("requestId","");if(!requestId.matches("[A-Za-z0-9._:-]{8,80}"))throw new MiniHttp.Failure(400,"Некорректный requestId");
+   JSONObject old;synchronized(this){old=find(state.getJSONArray("messages"),"requestId",requestId);}
+   if(old!=null){if(!deviceId.equals(old.optString("deviceId"))||!chatId.equals(old.optString("chatId")))throw new MiniHttp.Failure(409,"Повторите передачу");request.json(200,new JSONObject().put("complete",true).put("message",old).toString());return;}
+   String manifest=b.optString("manifest","");if(manifest.isEmpty()||manifest.length()>16000)throw new MiniHttp.Failure(400,"Некорректный manifest");
+   JSONObject envelope;try{envelope=new JSONObject(manifest);}catch(Exception e){throw new MiniHttp.Failure(400,"Некорректный manifest");}
+   if(envelope.optInt("v",0)!=2||!"A256GCM".equals(envelope.optString("alg"))||!envelope.optString("iv","").matches("[A-Za-z0-9_-]{16}")||!envelope.optString("ct","").matches("[A-Za-z0-9_-]+"))throw new MiniHttp.Failure(400,"Некорректный manifest");
+   int chunkSize=b.optInt("chunkSize",0),chunkCount=b.optInt("chunkCount",0);long plainSize=b.optLong("plainSize",0);
+   if(chunkSize!=FILE_CHUNK||chunkCount<1||chunkCount>FILE_CHUNKS||plainSize<1||plainSize>MAX_FILE||(plainSize+chunkSize-1)/chunkSize!=chunkCount)throw new MiniHttp.Failure(400,"Некорректные параметры файла");
+   String recipient=null;for(String member:membersOf(chatId))if(!member.equals(deviceId)){recipient=member;break;}
+   if(recipient==null)throw new MiniHttp.Failure(400,"Не найден второй участник диалога");
+   String uploadId=UUID.randomUUID().toString();File dir=new File(filesV2,uploadId);dir.mkdirs();
+   JSONObject upload=new JSONObject().put("uploadId",uploadId).put("deviceId",deviceId).put("chatId",chatId).put("recipientDeviceId",recipient).put("requestId",requestId).put("manifest",manifest).put("chunkSize",chunkSize).put("chunkCount",chunkCount).put("plainSize",plainSize).put("next",0).put("received",new JSONArray());
+   v2Uploads.put(uploadId,upload);
+   Files.write(new File(dir,"init.json").toPath(),upload.toString().getBytes(StandardCharsets.UTF_8));
+   request.json(201,new JSONObject().put("uploadId",uploadId).put("chunkSize",chunkSize).put("chunkCount",chunkCount).toString());return;
+  }
+  if(route.startsWith("/api/files/v2/")&&request.method.equals("PUT")){
+   String[] parts=route.split("/");JSONObject upload=v2Uploads.get(parts[4]);int index;
+   try{index=Integer.parseInt(parts[6]);}catch(Exception e){throw new MiniHttp.Failure(400,"Некорректный индекс чанка");}
+   if(upload==null||!deviceId.equals(upload.optString("deviceId")))throw new MiniHttp.Failure(404,"Передача не найдена");
+   if(index<0||index>=upload.optInt("chunkCount",0))throw new MiniHttp.Failure(400,"Некорректный индекс чанка");
+   int next=upload.optInt("next",0);if(index<next)return;
+   if(index!=next)throw new MiniHttp.Failure(409,"Чанки нужно передавать по порядку");
+   byte[] bytes=request.body(FILE_CHUNK+65536);if(bytes.length<16||bytes.length>FILE_CHUNK+65536)throw new MiniHttp.Failure(413,"Некорректный размер чанка");
+   Files.write(new File(new File(filesV2,parts[4]),index+".bin").toPath(),bytes);upload.put("next",index+1);upload.getJSONArray("received").put(index);request.json(200,"{\"ok\":true,\"index\":"+index+"}");return;
+  }
+  if(route.startsWith("/api/files/v2/")&&request.method.equals("POST")&&route.endsWith("/complete")){
+   String[] parts=route.split("/");JSONObject upload=v2Uploads.get(parts[4]);
+   if(upload==null||!deviceId.equals(upload.optString("deviceId")))throw new MiniHttp.Failure(404,"Передача не найдена");
+   int count=upload.optInt("chunkCount",0);if(upload.optInt("next",0)!=count)throw new MiniHttp.Failure(409,"Не все чанки переданы");
+   long total=0;for(int i=0;i<count;i++)total+=new File(new File(filesV2,parts[4]),i+".bin").length();
+   JSONObject file=new JSONObject().put("id",parts[4]).put("name","encrypted").put("mime","application/octet-stream").put("size",total).put("v",2).put("chunkSize",upload.optInt("chunkSize",0)).put("chunkCount",count);
+   final JSONObject created;
+   synchronized(this){created=addMessage(device,upload.optString("manifest"),file,upload.optString("requestId"),upload.optString("chatId"),true,2,upload.optString("recipientDeviceId"),"file");}
+   file.put("messageId",created.optString("id"));
+   final JSONObject stored=file;
+   synchronized(this){change(nextState->{nextState.getJSONArray("files").put(stored);});}
+   v2Uploads.remove(parts[4]);request.json(201,created.toString());return;
+  }
+  if(route.startsWith("/api/files/v2/")&&request.method.equals("GET")){
+   String[] parts=route.split("/");String fileId=parts[4];int index;
+   try{index=Integer.parseInt(parts[6]);}catch(Exception e){throw new MiniHttp.Failure(404,"Чанк не найден");}
+   JSONObject file;JSONObject message;JSONObject chat;
+   synchronized(this){file=find(state.getJSONArray("files"),"id",fileId);message=file==null?null:find(state.getJSONArray("messages"),"id",file.optString("messageId"));chat=file==null?null:chatFor(file.optString("chatId"));}
+   if(file==null||message==null||chat==null||!"ready".equals(file.optString("state")))throw new MiniHttp.Failure(404,"Файл не найден");
+   requireChat(device,file.optString("chatId"));JSONObject meta=message.optJSONObject("file");
+   if(meta==null||meta.optInt("v",0)!=2||index<0||index>=meta.optInt("chunkCount",0))throw new MiniHttp.Failure(404,"Чанк не найден");
+   File disk=new File(new File(filesV2,fileId),index+".bin");if(!disk.isFile())throw new MiniHttp.Failure(404,"Чанк удалён");
+   request.reply(200,"application/octet-stream",Files.readAllBytes(disk.toPath()),Collections.singletonMap("Cache-Control","no-store"));return;
   }
   if(route.equals("/api/files")&&request.method.equals("POST")){upload(request,device);return;}
   if(route.startsWith("/files/")&&(request.method.equals("GET")||request.method.equals("HEAD"))){download(request,device,route.substring(7));return;}
@@ -917,6 +973,7 @@ final class ChatHost implements AutoCloseable {
    }
   }
  }
+private static void deleteTree(File file){if(file==null||!file.exists())return;File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);file.delete();}
  private static String sniff(File file) throws IOException {byte[] bytes=new byte[32];int read;try(InputStream in=new FileInputStream(file)){read=in.read(bytes);}if(read<12)return "application/octet-stream";if(bytes[0]==(byte)137&&bytes[1]==80&&bytes[2]==78&&bytes[3]==71)return "image/png";if(bytes[0]==(byte)255&&bytes[1]==(byte)216&&bytes[2]==(byte)255)return "image/jpeg";String start=new String(bytes,StandardCharsets.ISO_8859_1);if(start.startsWith("GIF87a")||start.startsWith("GIF89a"))return "image/gif";if(start.startsWith("RIFF")&&start.substring(8,12).equals("WEBP"))return "image/webp";if(start.substring(4,8).equals("ftyp"))return start.substring(8,12).matches("(hei.|mif.|avi.)")?"application/octet-stream":"video/mp4";if(bytes[0]==26&&bytes[1]==69&&bytes[2]==(byte)223&&bytes[3]==(byte)163)return "video/webm";return "application/octet-stream";}
  private void download(MiniHttp.Request request,JSONObject device,String id) throws Exception {
   JSONObject file;JSONObject message=null;

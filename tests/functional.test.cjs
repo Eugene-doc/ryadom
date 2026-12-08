@@ -187,10 +187,24 @@ test('private chat is scoped to its two members and exposes session keys', async
  const unread = (await req('/api/chats', { cookie: bob })).data.chats.find(chat => chat.id === chatId);
  assert.equal(unread.unread, 0);
  const ciphertext = Buffer.from('ciphertext-file-bytes');
- const upload = await fetch(`${base}/api/files?name=encrypted&requestId=private-file-1&chatId=${encodeURIComponent(chatId)}&encrypted=1&meta=${encodeURIComponent('meta-envelope')}`, {
+ const v1Upload = await fetch(`${base}/api/files?name=encrypted&requestId=private-file-1&chatId=${encodeURIComponent(chatId)}&encrypted=1&meta=${encodeURIComponent('meta-envelope')}`, {
   method: 'POST', headers: { Cookie: alice, 'X-Ryadom': '1', 'Content-Type': 'application/octet-stream' }, body: ciphertext
  });
- assert.equal(upload.status, 400, 'private v1 files must be rejected until E2EE v2 file chunks: '+upload.status);
+ assert.equal(v1Upload.status, 400, 'private v1 files must be rejected');
+ const manifest = JSON.stringify({ v: 2, alg: 'A256GCM', iv: '0123456789abcdef', ct: 'Y2lwaGVy' });
+ const init = await req('/api/files/v2/init', { method: 'POST', body: { chatId, requestId: 'private-file-v2-1', manifest, chunkSize: 4 * 1024 * 1024, chunkCount: 1, plainSize: 64 }, cookie: alice });
+ assert.equal(init.r.status, 201, JSON.stringify(init.data) + logs);
+ const chunk = Buffer.alloc(64, 7);
+ const put = await fetch(`${base}/api/files/v2/${init.data.uploadId}/chunks/0`, { method: 'PUT', headers: { Cookie: alice, 'X-Ryadom': '1', 'Content-Type': 'application/octet-stream' }, body: chunk });
+ assert.equal(put.status, 200, await put.text());
+ const fileMessage = await req(`/api/files/v2/${init.data.uploadId}/complete`, { method: 'POST', body: {}, cookie: alice });
+ assert.equal(fileMessage.r.status, 201, JSON.stringify(fileMessage.data) + logs);
+ assert.equal(fileMessage.data.e2eeVersion, 2);
+ assert.equal(fileMessage.data.contentType, 'file');
+ assert.equal(fileMessage.data.file.v, 2);
+ const downloaded = await fetch(`${base}/api/files/v2/${init.data.uploadId}/chunks/0`, { headers: { Cookie: bob } });
+ assert.equal(downloaded.status, 200);
+ assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), chunk);
 });
 
 test('host clears connection log without touching chat', async () => {

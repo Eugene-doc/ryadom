@@ -32,16 +32,16 @@ function peerOf(chat){return chat&&chat.members?chat.members.find(m=>m.id!==me?.
 function chatTitle(chat){if(chat?.type==='group')return chat.title||'Группа';const peer=peerOf(chat);return peer?.name||chat?.title||'Личный чат';}
 function groupPairContext(room,senderId,recipientId,version){return `ryadom-group-pairwise-v1:${chat.sessionId}:${room.id}:${senderId}:${recipientId}:${version}:text`;}
 function groupAad(room,requestId,senderId,recipientId,version){return `ryadom-group-aad-v1:${chat.sessionId}:${room.id}:${requestId}:${senderId}:${recipientId}:${version}:text`;}
-function privateV2Aad(room,requestId,senderId,recipientId,contentType){return RyadomE2EE.privateAad(chat.sessionId,room.id,requestId,senderId,recipientId,contentType,'',-1,0,0);}
-async function ensurePrivateV2Key(room){
+function privateV2Aad(room,requestId,senderId,recipientId,contentType,transferId='',chunkIndex=-1,chunkCount=0,plaintextLength=0){return RyadomE2EE.privateAad(chat.sessionId,room.id,requestId,senderId,recipientId,contentType,transferId,chunkIndex,chunkCount,plaintextLength);}
+async function ensurePrivateV2Key(room,contentClass='text'){
  if(!room||room.type!=='private')return null;
- if(privateV2Keys.has(room.id))return privateV2Keys.get(room.id);
+ const cacheKey=room.id+':'+contentClass;if(privateV2Keys.has(cacheKey))return privateV2Keys.get(cacheKey);
  await ensureE2EE();if(!e2eeIdentity||!window.RyadomE2EE)throw new Error('E2E-ключи недоступны на этом устройстве');
  const peer=peerOf(room);if(!peer)throw new Error('Не найден второй участник диалога');
  const data=await api(`/api/keys?deviceIds=${encodeURIComponent(peer.id)}`);
  const found=data.keys.find(k=>k.deviceId===peer.id);if(!found)throw new Error('Второе устройство ещё не отправило E2E-ключ');
- const key=await RyadomE2EE.derivePrivateV2Key(e2eeIdentity.privateJwk,found.publicKey,chat.sessionId,room.id,'text');
- privateV2Keys.set(room.id,key);return key;
+ const key=await RyadomE2EE.derivePrivateV2Key(e2eeIdentity.privateJwk,found.publicKey,chat.sessionId,room.id,contentClass);
+ privateV2Keys.set(cacheKey,key);return key;
 }
 async function groupMembers(room){
  const fresh=await api(`/api/chats/${encodeURIComponent(room.id)}/members`);
@@ -148,7 +148,8 @@ async function decryptPrivateMessage(message,key,room){
   if(Number(message.e2eeVersion)>=2){
    if(!room||room.type!=='private')throw new Error('Нет личного чата');
    const peer=peerOf(room);const recipient=message.recipientDeviceId||(message.deviceId===me.id?peer?.id:me.id);
-   const aad=privateV2Aad(room,message.requestId,message.deviceId,recipient,'text');
+   const contentType=message.contentType==='file'?'file':'text';
+   const aad=privateV2Aad(room,message.requestId,message.deviceId,recipient,contentType,contentType==='file'?message.requestId:'');
    const v2=await ensurePrivateV2Key(room);text=new TextDecoder().decode(await RyadomE2EE.decryptPrivateV2(v2,message.text,aad));
   } else text=await RyadomE2EE.decryptText(key,message.text);
   if(message.file){message.fileMeta=JSON.parse(text);message.plain='';}else message.plain=text;
@@ -284,7 +285,7 @@ function renderMessage(m){
  const own=m.deviceId===me?.id;const row=el('article',`message-row ${own?'own':''}`);row.dataset.id=m.id;row.append(el('span','message-avatar',m.deviceName.slice(0,1).toUpperCase()));const content=el('div','message-content');content.append(el('div','message-author',own?'Вы':m.deviceName));const bubble=el('div','bubble');
  if(m.plain||m.text)bubble.append(el('p','message-text',m.plain??m.text));
  if(m.file){const f=m.file;
-  if(m.encrypted){const meta=m.fileMeta||{};const detail=el('div','file-details');const i=el('span','file-icon');i.append(icon('file'));detail.append(i);const info=el('div','file-info');info.append(el('div','file-name',meta.name||'Зашифрованный файл'),el('div','file-size',meta.size?`${sizeText(meta.size)} · E2E`:'E2E'));const download=el('button','file-download');download.type='button';download.title='Расшифровать и скачать';download.setAttribute('aria-label','Расшифровать и скачать файл');download.append(icon('download'));download.onclick=async()=>{download.disabled=true;try{const key=chatKeys.get(activeChatId);const blob=await decryptPrivateFile(m,key);const a=el('a');a.href=URL.createObjectURL(blob);a.download=meta.name||'file';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch(e){toast(e.message);}finally{download.disabled=false;}};detail.append(info,download);bubble.append(detail);
+  if(m.encrypted){const meta=m.fileMeta||{};const detail=el('div','file-details');const i=el('span','file-icon');i.append(icon('file'));detail.append(i);const info=el('div','file-info');info.append(el('div','file-name',meta.name||'Зашифрованный файл'),el('div','file-size',meta.size?`${sizeText(meta.size)} · E2E`:'E2E'));const download=el('button','file-download');download.type='button';download.title='Расшифровать и скачать';download.setAttribute('aria-label','Расшифровать и скачать файл');download.append(icon('download'));download.onclick=async()=>{download.disabled=true;try{const key=chatKeys.get(activeChatId);const blob=await decryptPrivateFile(m,key,chatMeta());const a=el('a');a.href=URL.createObjectURL(blob);a.download=meta.name||'file';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch(e){toast(e.message);}finally{download.disabled=false;}};detail.append(info,download);bubble.append(detail);
   }else{const url=`/files/${f.id}`;
    if(f.mime.startsWith('image/')){const b=el('button','media-button');b.type='button';b.setAttribute('aria-label',`Открыть ${f.name}`);const img=el('img','media-preview');img.src=url;img.alt=f.name;img.loading='lazy';b.append(img);b.onclick=()=>{$('full-image').src=url;$('full-image').alt=f.name;$('full-image-download').href=`${url}?download`;$('full-image-download').download=f.name;$('image-dialog').showModal();};bubble.append(b);}
    if(f.mime.startsWith('video/')){const video=el('video','media-preview');video.controls=true;video.preload='metadata';video.playsInline=true;video.src=url;video.setAttribute('aria-label',f.name);bubble.append(video);}
@@ -299,12 +300,44 @@ function addFiles(files){
 function renderQueue(){const list=$('attachment-list');list.replaceChildren();list.hidden=!queue.length;for(const item of queue){const row=el('div',`attachment-item ${item.status==='error'?'failed':''}`);row.append(icon(item.file.type.startsWith('image/')?'image':item.file.type.startsWith('video/')?'play':'file'));const info=el('div','attachment-info');info.append(el('div','attachment-name',item.file.name),el('div','attachment-status',item.status==='error'?'Не отправлен · нажмите отправить снова':item.status==='uploading'?`Передаём ${item.progress}%`:`${sizeText(item.file.size)} · Готов к отправке`));if(item.status==='uploading'){const progress=el('progress');progress.max=100;progress.value=item.progress;info.append(progress);}row.append(info);if(item.status!=='uploading'){const remove=el('button','icon-button');remove.setAttribute('aria-label',`Убрать ${item.file.name}`);remove.append(icon('close'));remove.disabled=sending;remove.onclick=()=>{queue=queue.filter(x=>x.id!==item.id);renderQueue();updateButtons();};row.append(remove);}list.append(row);}}
 function updateButtons(){$('send-button').disabled=sending||(!$('message-input').value.trim()&&!queue.length);$('attach-button').disabled=sending||chatMeta()?.type==='group';}
 function upload(item){return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST',`/api/files?name=${encodeURIComponent(item.file.name)}&requestId=${item.id}`);xhr.setRequestHeader('X-Ryadom','1');xhr.setRequestHeader('Content-Type','application/octet-stream');xhr.timeout=30*60*1000;item.status='uploading';renderQueue();xhr.upload.onprogress=e=>{if(e.lengthComputable){item.progress=Math.round(e.loaded/e.total*100);renderQueue();}};xhr.onload=()=>{let data;try{data=JSON.parse(xhr.responseText);}catch{reject(new Error('Не удалось получить подтверждение передачи'));return;}if(xhr.status>=200&&xhr.status<300)resolve(data);else reject(new Error(data.error||'Передача не удалась'));};xhr.onerror=()=>reject(new Error('Связь прервалась. Проверьте домашнюю сеть и повторите отправку'));xhr.ontimeout=()=>reject(new Error('Передача заняла слишком долго. Попробуйте ещё раз'));xhr.send(item.file);});}
-async function uploadPrivate(item,key,room){
- const bytes=await item.file.arrayBuffer();const encrypted=await RyadomE2EE.encryptBytes(key,bytes);
- const metadata=await RyadomE2EE.encryptText(key,JSON.stringify({name:item.file.name,mime:item.file.type||'application/octet-stream',size:item.file.size,iv:encrypted.iv}));
- return new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST',`/api/files?name=encrypted&requestId=${item.id}&chatId=${encodeURIComponent(room.id)}&encrypted=1&meta=${encodeURIComponent(metadata)}`);xhr.setRequestHeader('X-Ryadom','1');xhr.setRequestHeader('Content-Type','application/octet-stream');xhr.timeout=30*60*1000;item.status='uploading';renderQueue();xhr.upload.onprogress=e=>{if(e.lengthComputable){item.progress=Math.round(e.loaded/e.total*100);renderQueue();}};xhr.onload=async()=>{let data;try{data=JSON.parse(xhr.responseText);}catch{reject(new Error('Не удалось получить подтверждение передачи'));return;}if(xhr.status<200||xhr.status>=300){reject(new Error(data.error||'Передача не удалась'));return;}try{data.fileMeta=JSON.parse(await RyadomE2EE.decryptText(key,data.text));data.plain='';resolve(data);}catch(e){reject(new Error('Не удалось расшифровать заголовок файла'));}};xhr.onerror=()=>reject(new Error('Связь прервалась. Проверьте домашнюю сеть и повторите отправку'));xhr.ontimeout=()=>reject(new Error('Передача заняла слишком долго. Попробуйте ещё раз'));xhr.send(encrypted.data);});}
-async function decryptPrivateFile(message,key){
+async function uploadPrivate(item,room){
+ const key=await ensurePrivateV2Key(room,'file');
+ const peer=peerOf(room);if(!peer)throw new Error('Не найден второй участник диалога');
+ const chunkSize=4*1024*1024;const chunkCount=Math.ceil(item.file.size/chunkSize);
+ if(!chunkCount||chunkCount>128)throw new Error('Файл больше 512 МБ');
+ const requestId=item.id;
+ const manifest={name:item.file.name,mime:item.file.type||'application/octet-stream',size:item.file.size,chunkSize,chunkCount};
+ const manifestBox=await RyadomE2EE.encryptPrivateV2(key,JSON.stringify(manifest),privateV2Aad(room,requestId,me.id,peer.id,'file',requestId));
+ const init=await api('/api/files/v2/init','POST',{chatId:room.id,requestId,manifest:JSON.stringify(manifestBox),chunkSize,chunkCount,plainSize:item.file.size});
+ if(init.complete&&init.message){init.message.fileMeta=manifest;init.message.plain='';return init.message;}
+ item.status='uploading';item.progress=0;renderQueue();
+ for(let index=0;index<chunkCount;index++){
+  const bytes=new Uint8Array(await item.file.slice(index*chunkSize,Math.min(item.file.size,(index+1)*chunkSize)).arrayBuffer());
+  const box=await RyadomE2EE.encryptPrivateV2(key,bytes,privateV2Aad(room,requestId,me.id,peer.id,'file-chunk',requestId,index,chunkCount,0));
+  const iv=RyadomE2EE.fromB64url(box.iv),ct=RyadomE2EE.fromB64url(box.ct);const payload=new Uint8Array(iv.length+ct.length);payload.set(iv);payload.set(ct,iv.length);
+  const response=await fetch(`/api/files/v2/${encodeURIComponent(init.uploadId)}/chunks/${index}`,{method:'PUT',headers:{'X-Ryadom':'1','Content-Type':'application/octet-stream'},body:payload});
+  if(!response.ok){let message='Передача не удалась';try{const error=await response.json();message=error.error||message;}catch{}throw new Error(message);}
+  item.progress=Math.round((index+1)/chunkCount*100);renderQueue();
+ }
+ const data=await api(`/api/files/v2/${encodeURIComponent(init.uploadId)}/complete`,'POST',{});
+ data.fileMeta=manifest;data.plain='';return data;
+}
+async function decryptPrivateFile(message,key,room){
  const meta=message.fileMeta;if(!meta||!message.file)throw new Error('Нет зашифрованного файла');
+ if(Number(message.e2eeVersion)>=2){
+  if(!room||room.type!=='private')throw new Error('Нет личного чата');
+  const v2=await ensurePrivateV2Key(room,'file');const peer=peerOf(room);
+  const recipient=message.recipientDeviceId||(message.deviceId===me.id?peer?.id:me.id);
+  const parts=[];
+  for(let index=0;index<meta.chunkCount;index++){
+   const response=await fetch(`/api/files/v2/${encodeURIComponent(message.file.id)}/chunks/${index}`);if(!response.ok)throw new Error('Файл недоступен');
+   const raw=new Uint8Array(await response.arrayBuffer());if(raw.length<17)throw new Error('Чанк повреждён');
+   const aad=privateV2Aad(room,message.requestId,message.deviceId,recipient,'file-chunk',message.requestId,index,meta.chunkCount,0);
+   const box={v:2,alg:'A256GCM',iv:RyadomE2EE.b64url(raw.subarray(0,12)),ct:RyadomE2EE.b64url(raw.subarray(12))};
+   parts.push(await RyadomE2EE.decryptPrivateV2(v2,box,aad));
+  }
+  return new Blob(parts,{type:meta.mime||'application/octet-stream'});
+ }
  const response=await fetch(`/files/${encodeURIComponent(message.file.id)}`);if(!response.ok)throw new Error('Файл недоступен');
  const bytes=new Uint8Array(await response.arrayBuffer());const plain=await RyadomE2EE.decryptBytes(key,meta.iv,bytes);
  return new Blob([plain],{type:meta.mime||'application/octet-stream'});
@@ -368,7 +401,7 @@ $('header-clear-chat-button').onclick=openClearDialog;$('clear-chat-button').onc
 $('downloads-button').onclick=()=>{if(window.ryadom&&typeof window.ryadom.openDownloads==='function')window.ryadom.openDownloads();else toast('Папка загрузок доступна в приложении Рядом для Windows или Android');};
 let pendingText=null;
 $('message-form').onsubmit=async e=>{e.preventDefault();if(sending)return;const input=$('message-input');const text=input.value.trim();if(!text&&!queue.length)return;sending=true;updateButtons();
- try{if(text){if(!pendingText||pendingText.text!==text||pendingText.chatId!==activeChatId){const room=chatMeta();const out={text,requestId:uuid(),chatId:activeChatId};if(room?.type==='private'){const key=await ensurePrivateV2Key(room);const peer=peerOf(room);const aad=privateV2Aad(room,out.requestId,me.id,peer.id,'text');out.text=JSON.stringify(await RyadomE2EE.encryptPrivateV2(key,text,aad));out.encrypted=true;out.e2eeVersion=2;out.contentType='text';}else if(room?.type==='group'){const envelope=await encryptGroupText(room,text,out.requestId);out.text=JSON.stringify(envelope);out.encrypted=true;}pendingText=out;}const m=await api('/api/messages','POST',pendingText);if(m.encrypted&&activeChatId!=='legacy'){try{if(chatMeta()?.type==='group')await decryptGroupMessage(m,chatMeta());else await decryptPrivateMessage(m,chatKeys.get(activeChatId),chatMeta());}catch{}}messages.set(m.id,m);pendingText=null;if(input.value.trim()===text)input.value='';input.style.height='auto';renderMessages(true);}if(queue.length&&chatMeta()?.type==='private'){toast('Вложения в личных чатах временно недоступны: готовим E2EE v2');queue=[];renderQueue();}else if(queue.length&&chatMeta()?.type==='group'){toast('Вложения в группах появятся в следующем обновлении');queue=[];renderQueue();}else for(const item of [...queue]){try{const m=await upload(item);messages.set(m.id,m);queue=queue.filter(x=>x.id!==item.id);renderMessages(true);renderQueue();}catch(e){item.status='error';renderQueue();throw e;}}}catch(e){toast(e.message||'Не удалось отправить. Проверьте соединение');}finally{sending=false;renderQueue();updateButtons();input.focus();}
+ try{if(text){if(!pendingText||pendingText.text!==text||pendingText.chatId!==activeChatId){const room=chatMeta();const out={text,requestId:uuid(),chatId:activeChatId};if(room?.type==='private'){const key=await ensurePrivateV2Key(room);const peer=peerOf(room);const aad=privateV2Aad(room,out.requestId,me.id,peer.id,'text');out.text=JSON.stringify(await RyadomE2EE.encryptPrivateV2(key,text,aad));out.encrypted=true;out.e2eeVersion=2;out.contentType='text';}else if(room?.type==='group'){const envelope=await encryptGroupText(room,text,out.requestId);out.text=JSON.stringify(envelope);out.encrypted=true;}pendingText=out;}const m=await api('/api/messages','POST',pendingText);if(m.encrypted&&activeChatId!=='legacy'){try{if(chatMeta()?.type==='group')await decryptGroupMessage(m,chatMeta());else await decryptPrivateMessage(m,chatKeys.get(activeChatId),chatMeta());}catch{}}messages.set(m.id,m);pendingText=null;if(input.value.trim()===text)input.value='';input.style.height='auto';renderMessages(true);}if(queue.length&&chatMeta()?.type==='private'){const room=chatMeta();for(const item of [...queue]){try{const m=await uploadPrivate(item,room);messages.set(m.id,m);queue=queue.filter(x=>x.id!==item.id);renderMessages(true);renderQueue();}catch(e){item.status='error';renderQueue();throw e;}}}else if(queue.length&&chatMeta()?.type==='group'){toast('Вложения в группах появятся в следующем обновлении');queue=[];renderQueue();}else for(const item of [...queue]){try{const m=await upload(item);messages.set(m.id,m);queue=queue.filter(x=>x.id!==item.id);renderMessages(true);renderQueue();}catch(e){item.status='error';renderQueue();throw e;}}}catch(e){toast(e.message||'Не удалось отправить. Проверьте соединение');}finally{sending=false;renderQueue();updateButtons();input.focus();}
 };
 $('message-input').oninput=()=>{const t=$('message-input');t.style.height='auto';t.style.height=`${Math.min(t.scrollHeight,140)}px`;updateButtons();};
 $('message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();$('message-form').requestSubmit();}};

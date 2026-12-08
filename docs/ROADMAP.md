@@ -1,6 +1,6 @@
 # Дорожная карта
 
-Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1 (format), protocol 6 и E2EE v2 для текста готовы; file v2 и export/import — в работе, новые v1-файлы личных чатов блокируются.
+Текущее состояние: **0.8.0 Quiet Signal выпущен 9.12.2026** (тег [`v0.8.0`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.0)); 0.7.3 — 7.12.2026. Протокол 5; Android `versionCode 23`, Windows `0.8.0.0`. D1 native chrome; D2 custom titlebar отложен. **0.8.1:** archive v1, protocol 6, E2EE v2 текст и chunked file API готовы; export/import — в работе.
 
 Обновлено 9.12.2026: 0.8.0 Quiet Signal выпущен; следующий порядок — 0.8.1 экспорт/импорт, 0.9.0 QR, 0.10.0 большие передачи. 0.7.4 hardening остаётся отдельным патчем после стабилизации UI.
 
@@ -77,7 +77,7 @@
 
 Статус: **выпущен 9.12.2026**; M0–M5 и D1 в релизе, D2 отложен, M7 — приёмка/релиз выполнены с оговорками. Полный план: [2026-12-08-frontend-quiet-signal.md](../superpowers/plans/2026-12-08-frontend-quiet-signal.md). Карта контрактов: [2026-12-08-ui-contract.md](../superpowers/notes/2026-12-08-ui-contract.md). Макеты: [app-desktop.html](../../design/quiet-signal/app-desktop.html), [app-settings.html](../../design/quiet-signal/app-settings.html), [app-mobile.html](../../design/quiet-signal/app-mobile.html). Оценка: **17–22 рабочих дня**; после 0.7.4.
 
-**Итог:** Quiet Signal выпущен: новая оболочка, чат, настройки, Command Palette, темы, D1 native caption. Mobile production-вёрстка проверена статически/по макету; полная ручная Android-матрица и D2 остаются на следующий патч. **0.8.1:** archive v1 доведён после Codex-ревью; protocol 6 и E2EE v2 для текста готовы; file v2/export ещё не выпущены. Node 55/55, Android 46/46.
+**Итог:** Quiet Signal выпущен: новая оболочка, чат, настройки, Command Palette, темы, D1 native caption. Mobile production-вёрстка проверена статически/по макету; полная ручная Android-матрица и D2 остаются на следующий патч. **0.8.1:** archive v1 доведён после Codex-ревью; protocol 6 и E2EE v2 для текста готовы; file v2/export ещё не выпущены. Node 56/56, Android 47/47.
 
 - [x] **M0. Базовая линия.** Карта ID/классов `app.js`, текущие скриншоты 1280×800 и 390×844, фиксация контрактов. **S** — 9.12.2026: тесты 47/47, карта готова, desktop baseline снят (1264×805); mobile baseline 390×844 ещё ожидает.
 - [x] **M1. Точные макеты.** `design/quiet-signal/app-desktop.html`, `app-settings.html`, `app-mobile.html`; `check_design`/`look_design`; утверждение пользователем до production-кода. **M** — 9.12.2026: макеты проверены на 1280×800, 1024×768, 820×1180, 390×844 и 360×800; **утверждены**.
@@ -94,8 +94,8 @@
 ### 0.8.1 Шифрованный экспорт/импорт
 
 - [x] **Archive v1.** Контейнер `.ryadom`: PBKDF2 600k, AES-256-GCM, chunked entries, hash-chain, COMMIT; 54/54. **M**
-- [x] **Protocol 6 + E2EE v2 текст.** Новые private-сообщения только v2, AAD с sessionId/chatId/requestId/sender/recipient/type; v1 read-only; p5 отклоняется 426. **L** — Node 55/55, Android 46/46.
-- [ ] **E2EE v2 файлы.** Chunked 4 МиБ, AAD на manifest/chunk, потоковые sinks; новые v1-вложения личных чатов уже отклоняются 400. **XL**
+- [x] **Protocol 6 + E2EE v2 текст.** Новые private-сообщения только v2, AAD с sessionId/chatId/requestId/sender/recipient/type; v1 read-only; p5 отклоняется 426. **L** — Node 56/56, Android 47/47.
+- [x] **E2EE v2 файлы.** Chunked 4 МиБ, AAD на manifest/chunk, Node/Android API, v2-скачивание; новые v1-вложения личных чатов отклоняются 400. **XL** — 9.12.2026: Node 56/56, Android 47/47; потоковый sink и лимит 512 МБ ещё не вынесены в отдельный тест.
 - [ ] **Клиентский экспорт.** Выбор чатов/файлов, preflight, прогресс; fail-closed. **L**
 - [ ] **Host jobs.** Node/Android staging ciphertext, лимиты, TTL. **L**
 - [ ] **Импорт и просмотр.** Постоянная read-only «Импортированная история», пароль при запуске. **L**
@@ -210,7 +210,7 @@
 | **0.7.3** | брандмауэр без стартовых окон, правила Windows Firewall | выпущен 7.12.2026 |
 | **0.7.4** | hardening обновления: негативные сценарии и откат | план |
 | **0.8.0** | Quiet Signal UI: оболочка, темы, Command Palette, D1 native chrome | выпущен 9.12.2026 |
-| **0.8.1** | archive v1, protocol 6, v2 текст; files/export | в работе |
+| **0.8.1** | archive v1, protocol 6, v2 текст/файлы; export/import | в работе |
 | **0.9.0** | QR-подключение и мастер настройки | план |
 | **0.10.0** | докачка, контрольные суммы, отмена, миниатюры, HEIC/AVIF | план |
 | **1.0.0** | криптографическая identity, подписанный roster/discovery | после 0.10 |
