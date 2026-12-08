@@ -1,6 +1,6 @@
 # Дорожная карта
 
-Текущее состояние: **0.7.3 выпущен 7.12.2026** (тег [`v0.7.3`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.7.3)); 0.7.2 — 6.12.2026; 0.7.1 — 6.12.2026. Брандмауэр без стартовых окон, протокол 5; Android `versionCode 22`, Windows `0.7.3.0`. **0.8.0 Quiet Signal:** M0 выполнен, M1 утверждён 9.12.2026, M2–M5 реализованы; M6 (native D1) — следующий.
+Текущее состояние: **0.7.3 выпущен 7.12.2026** (тег [`v0.7.3`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.7.3)); 0.7.2 — 6.12.2026; 0.7.1 — 6.12.2026. Брандмауэр без стартовых окон, протокол 5; Android `versionCode 22`, Windows `0.7.3.0`. **0.8.0 Quiet Signal:** M0–M1 утверждены; M2–M5 и D1 реализованы; D2 отложен после spike; M7 QA — следующий.
 
 Обновлено 9.12.2026: 0.7.3 выпущен; следующий порядок — 0.7.4 hardening обновления, затем **0.8.0 Quiet Signal UI**, 0.8.1 экспорт/импорт, 0.9.0 QR, 0.10.0 большие передачи. UI-релиз сдвигает экспорт на 0.8.1.
 
@@ -75,9 +75,9 @@
 
 ### 0.8.0 Quiet Signal UI (B + D)
 
-Статус: **M0 выполнен, M1 утверждён, M2–M5 реализованы; M6 (native D1) — следующий**. Полный план: [2026-12-08-frontend-quiet-signal.md](../superpowers/plans/2026-12-08-frontend-quiet-signal.md). Карта контрактов: [2026-12-08-ui-contract.md](../superpowers/notes/2026-12-08-ui-contract.md). Макеты: [app-desktop.html](../../design/quiet-signal/app-desktop.html), [app-settings.html](../../design/quiet-signal/app-settings.html), [app-mobile.html](../../design/quiet-signal/app-mobile.html). Оценка: **17–22 рабочих дня**; после 0.7.4.
+Статус: **M0–M1 утверждены, M2–M5 и D1 реализованы; D2 отложен; M7 QA — следующий**. Полный план: [2026-12-08-frontend-quiet-signal.md](../superpowers/plans/2026-12-08-frontend-quiet-signal.md). Карта контрактов: [2026-12-08-ui-contract.md](../superpowers/notes/2026-12-08-ui-contract.md). Макеты: [app-desktop.html](../../design/quiet-signal/app-desktop.html), [app-settings.html](../../design/quiet-signal/app-settings.html), [app-mobile.html](../../design/quiet-signal/app-mobile.html). Оценка: **17–22 рабочих дня**; после 0.7.4.
 
-**Прогресс:** `npm test` 47/47; карта контрактов готова; макеты утверждены 9.12.2026. M2–M5 реализованы: новая оболочка, chat.css, empty state, settings side sheet, Command Palette, светлая/тёмная/системная темы, assets в server/SEA; Windows build и 47/47 проходят. Native D1 — M6.
+**Прогресс:** `npm test` 47/47; карта контрактов готова; макеты утверждены 9.12.2026. M2–M5 реализованы; D1 native chrome реализован: DWM caption, dark mode, rounded corners, theme bridge WebView2 → C#. D2 custom titlebar не входит в этот релиз без отдельного spike. M7 — QA/сборка/релиз.
 
 - [x] **M0. Базовая линия.** Карта ID/классов `app.js`, текущие скриншоты 1280×800 и 390×844, фиксация контрактов. **S** — 9.12.2026: тесты 47/47, карта готова, desktop baseline снят (1264×805); mobile baseline 390×844 ещё ожидает.
 - [x] **M1. Точные макеты.** `design/quiet-signal/app-desktop.html`, `app-settings.html`, `app-mobile.html`; `check_design`/`look_design`; утверждение пользователем до production-кода. **M** — 9.12.2026: макеты проверены на 1280×800, 1024×768, 820×1180, 390×844 и 360×800; **утверждены**.
@@ -85,8 +85,8 @@
 - [x] **M3. Чат.** Редакционная лента, сообщения, композер, вложения, поиск, пустые/ошибочные состояния. **L** — 9.12.2026: `chat.css`, новый empty state; desktop shell проверен; визуальная проверка сообщений/вложений ещё перед приёмкой.
 - [x] **M4. Настройки.** Боковой лист, устройства, pairing, безопасность, история, обновления; фокус и Escape. **L** — 9.12.2026: `settings.css`, side sheet проверен; фокус/Escape наследуются от нативного `<dialog>`.
 - [x] **M5. Command Palette и темы.** `Ctrl+K`, светлая/тёмная/системная темы, reduced motion, мелкая моторика. **M** — 9.12.2026: палитра и переключение темы проверены в живом shell; полная тёмная QA диалогов — перед приёмкой.
-- [ ] **D1. Native chrome.** Тёмный/светлый caption, скругления Windows 11, DPI; Windows 10 fallback. **M**
-- [ ] **D2. Custom titlebar — условно.** Только после отдельного spike; при поломке snap/resize/multi-monitor/accessibility откат к D1. **M**
+- [x] **D1. Native chrome.** Тёмный/светлый caption, скругления Windows 11, DPI; Windows 10 fallback. **M** — 9.12.2026: `WindowChrome.cs`, DWM caption, theme bridge; Windows build проходит.
+- [ ] **D2. Custom titlebar — условно.** Только после отдельного spike; при поломке snap/resize/multi-monitor/accessibility откат к D1. **M** — отложено: D1 стабилен, D2 требует отдельного окна работ.
 - [ ] **Приёмка.** `check_design` на 1280×800, 1024×768, 820×1180, 390×844, 360×800; светлая и тёмная; Node 47/47, Android 45/45; ручная матрица Windows/Android. **M**
 
 Ключевые решения: без React/Vue; сохраняем HTML/CSS/JS и рабочие ID; системные шрифты и SVG; D1 обязателен, D2 не блокирует релиз. Риски и задачи — в полном плане.
@@ -204,7 +204,7 @@
 | **0.7.2** | кнопка проверки обновлений в настройках | выпущен 6.12.2026 |
 | **0.7.3** | брандмауэр без стартовых окон, правила Windows Firewall | выпущен 7.12.2026 |
 | **0.7.4** | hardening обновления: негативные сценарии и откат | план |
-| **0.8.0** | Quiet Signal UI: оболочка B + native D, темы, mobile, Command Palette | M2–M5 реализованы; M6 следующий |
+| **0.8.0** | Quiet Signal UI: оболочка B + native D, темы, mobile, Command Palette | M2–M5 + D1; M7 QA |
 | **0.8.1** | шифрованный экспорт/импорт и перенос | план |
 | **0.9.0** | QR-подключение и мастер настройки | план |
 | **0.10.0** | докачка, контрольные суммы, отмена, миниатюры, HEIC/AVIF | план |

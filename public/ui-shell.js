@@ -122,6 +122,7 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
+    try { if (window.ryadom && typeof window.ryadom.setTheme === 'function') window.ryadom.setTheme(actual); } catch (e) {}
     if (remember) { try { localStorage.setItem('ryadom-theme', mode); } catch (e) {} }
   }
   themeButtons.forEach((button) => {

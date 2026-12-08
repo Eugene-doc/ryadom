@@ -13,6 +13,7 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  const identity = read('windows/DeviceIdentity.cs');
  const activation = read('windows/SingleInstanceActivation.cs');
  const loopback = read('windows/LoopbackActivation.cs');
+ const chrome = read('windows/WindowChrome.cs');
  assert.match(window, /WebView2Bootstrap/);
  assert.match(activation, /NamedPipeServerStream/);
  assert.match(activation, /NamedPipeClientStream/);
@@ -57,5 +58,11 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(build, /chat\.css/);
  assert.match(build, /settings\.css/);
  assert.match(build, /ui-shell\.js/);
+ assert.match(build, /WindowChrome\.cs/);
+ assert.match(chrome, /DwmSetWindowAttribute/);
+ assert.match(chrome, /DwmCaptionColor/);
+ assert.match(window, /WindowChrome\.Apply/);
+ assert.match(window, /setTheme/);
+ assert.match(window, /theme:/);
  assert.doesNotMatch(launcher, /--app=\\"\s*\+url/);
 });

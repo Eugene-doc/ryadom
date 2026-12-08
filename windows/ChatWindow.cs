@@ -77,6 +77,7 @@ namespace Ryadom {
    pendingUrl = url;
    Text = "Рядом";
    Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+   HandleCreated += (s, e) => WindowChrome.Apply(this, false);
    BackColor = Color.FromArgb(245, 246, 243);
    ClientSize = new Size(1180, 820);
    MinimumSize = new Size(720, 520);
@@ -120,6 +121,11 @@ namespace Ryadom {
      string message = b.TryGetWebMessageAsString();
      if (message == "openDownloads") { OpenDownloads(); return; }
      if (message == "checkUpdates") { if (checkUpdates != null) { try { BeginInvoke(checkUpdates); } catch { } } return; }
+     if (message != null && message.StartsWith("theme:", StringComparison.Ordinal)) {
+      bool dark = message.Substring(6) == "dark";
+      try { BeginInvoke(new Action(() => WindowChrome.Apply(this, dark))); } catch { }
+      return;
+     }
      if (message != null && message.StartsWith("roster:", StringComparison.Ordinal)) {
       try { File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "trust-roster.json"), message.Substring(7), new System.Text.UTF8Encoding(false)); } catch {}
      }
@@ -133,7 +139,7 @@ namespace Ryadom {
      do { path = Path.Combine(downloads, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-" + name); } while (File.Exists(path) || File.Exists(path + ".crdownload"));
      b.ResultFilePath = path; b.Handled = true; lastDownload = path;
     };
-    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');}};").ContinueWith(task => {
+    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');},setTheme:function(value){window.chrome.webview.postMessage('theme:'+value);}};").ContinueWith(task => {
      if (task.IsFaulted) { Fail(task.Exception); return; }
      scriptsReady = true;
      if (string.IsNullOrEmpty(pendingUrl)) return;
