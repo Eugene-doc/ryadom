@@ -5,6 +5,12 @@
         "kind": "web",
         "size": "1280x800"
       }
+    },
+    "app-desktop.html": {
+      "original": {
+        "kind": "desktop",
+        "size": "1280x800"
+      }
     }
   },
   "format": "dsh-design-studio/page-settings@1"

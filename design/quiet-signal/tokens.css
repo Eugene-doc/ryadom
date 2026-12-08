@@ -1,0 +1,55 @@
+:root {
+  --bg: #f4f5f2;
+  --bg-deep: #e9ebe6;
+  --surface: #ffffff;
+  --surface-soft: #f8f9f6;
+  --surface-raised: #ffffff;
+  --ink: #111614;
+  --muted: #5e6a63;
+  --muted-soft: #7d8881;
+  --line: #dde3dd;
+  --line-strong: #cbd4cd;
+  --blue: #2457f5;
+  --blue-strong: #1b43c7;
+  --blue-soft: #e9edfb;
+  --teal: #0b6f6e;
+  --teal-soft: #e8f4f2;
+  --danger: #a8443d;
+  --danger-soft: #fbf0ee;
+  --warning: #8b611c;
+  --warning-soft: #fbf4e4;
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 18px;
+  --shadow-soft: 0 1px 2px rgb(17 22 20 / 0.04), 0 18px 50px rgb(17 22 20 / 0.06);
+  --shadow-window: 0 28px 90px rgb(31 38 33 / 0.17);
+  --font: "Segoe UI Variable", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --ease-sheet: cubic-bezier(.16, 1, .3, 1);
+}
+
+html[data-theme="dark"] {
+  --bg: #0e1110;
+  --bg-deep: #171b19;
+  --surface: #171b19;
+  --surface-soft: #1d2320;
+  --surface-raised: #212824;
+  --ink: #eff4ef;
+  --muted: #9caaa1;
+  --muted-soft: #7e8c83;
+  --line: #2a332e;
+  --line-strong: #3a463f;
+  --blue: #7b9cff;
+  --blue-strong: #a4baff;
+  --blue-soft: #1d2948;
+  --teal: #69c9bd;
+  --teal-soft: #17332f;
+  --danger: #e39287;
+  --danger-soft: #3a211f;
+  --warning: #d4b06a;
+  --warning-soft: #322917;
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.22), 0 18px 50px rgb(0 0 0 / 0.26);
+  --shadow-window: 0 30px 110px rgb(0 0 0 / 0.45);
+}

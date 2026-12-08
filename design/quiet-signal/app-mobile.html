@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="dsh-design" content="web">
+<title>Рядом — Android</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="mobile-app">
+  <header class="mobile-head">
+    <span class="mobile-mark">р.</span>
+    <div class="mobile-title"><strong>Свои устройства</strong><small><span class="online-dot"></span>Домашняя сеть</small></div>
+    <button class="icon-button" aria-label="Поиск"><svg class="icon"><use href="icons.svg#i-search"/></svg></button>
+    <button class="icon-button" aria-label="Настройки"><svg class="icon"><use href="icons.svg#i-settings"/></svg></button>
+  </header>
+
+  <div class="mobile-chips" aria-label="Устройства">
+    <button class="device-chip"><svg class="icon"><use href="icons.svg#i-monitor"/></svg>Ноутбук<span class="online-dot"></span></button>
+    <button class="device-chip"><svg class="icon"><use href="icons.svg#i-phone"/></svg>Телефон<span class="online-dot"></span></button>
+    <button class="device-chip"><svg class="icon"><use href="icons.svg#i-devices"/></svg>Планшет</button>
+  </div>
+
+  <main class="mobile-thread">
+    <div class="day-divider">Сегодня</div>
+    <article class="message">
+      <span class="message-avatar">К</span>
+      <div>
+        <div class="message-head"><strong>Ксения · телефон</strong><time>10:42</time></div>
+        <p class="message-text">Скинула фото с телефона. Проверь, пожалуйста, что оно открылось.</p>
+        <div class="message-file">
+          <span class="file-icon"><svg class="icon"><use href="icons.svg#i-image"/></svg></span>
+          <span class="file-copy"><strong>дача-утро.jpg</strong><small>3,8 МБ · фото</small></span>
+          <button class="file-download" aria-label="Скачать"><svg class="icon"><use href="icons.svg#i-download"/></svg></button>
+        </div>
+      </div>
+    </article>
+    <article class="message own">
+      <div>
+        <div class="message-head"><strong>Вы · ноутбук</strong><time>10:44</time></div>
+        <p class="message-text">Открылось. Файл уже на компьютере.</p>
+      </div>
+    </article>
+    <article class="message">
+      <span class="message-avatar">К</span>
+      <div>
+        <div class="message-head"><strong>Ксения · телефон</strong><time>10:45</time></div>
+        <p class="message-text">Тогда забираю ноутбук и выхожу.</p>
+      </div>
+    </article>
+    <div class="security-note"><svg class="icon"><use href="icons.svg#i-lock"/></svg>Только ваша домашняя сеть</div>
+  </main>
+
+  <div class="mobile-composer-wrap">
+    <form class="mobile-composer">
+      <button type="button" class="attach-button" aria-label="Прикрепить файл"><svg class="icon"><use href="icons.svg#i-attach"/></svg></button>
+      <textarea rows="1" aria-label="Сообщение" placeholder="Написать своим…"></textarea>
+      <button type="button" class="send-button" aria-label="Отправить"><svg class="icon"><use href="icons.svg#i-arrow"/></svg></button>
+    </form>
+    <div class="mobile-hint">Напрямую в вашей сети</div>
+  </div>
+
+  <nav class="mobile-nav" aria-label="Навигация">
+    <button class="active" aria-current="page"><svg class="icon"><use href="icons.svg#i-chat"/></svg>Чаты</button>
+    <button><svg class="icon"><use href="icons.svg#i-devices"/></svg>Устройства</button>
+    <button><svg class="icon"><use href="icons.svg#i-files"/></svg>Файлы</button>
+    <button><svg class="icon"><use href="icons.svg#i-settings"/></svg>Настройки</button>
+  </nav>
+</div>
+</body>
+</html>

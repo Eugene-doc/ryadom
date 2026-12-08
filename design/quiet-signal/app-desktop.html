@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>Рядом — Свои устройства</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="window">
+  <div class="shell">
+    <aside class="rail">
+      <a class="rail-logo" href="#" aria-label="Рядом">р.</a>
+      <nav class="rail-nav" aria-label="Основная навигация">
+        <button class="rail-button active" aria-label="Чаты" aria-current="page"><svg class="icon"><use href="icons.svg#i-chat"/></svg></button>
+        <button class="rail-button" aria-label="Устройства"><svg class="icon"><use href="icons.svg#i-devices"/></svg></button>
+        <button class="rail-button" aria-label="Файлы"><svg class="icon"><use href="icons.svg#i-files"/></svg></button>
+        <button class="rail-button" aria-label="Безопасность"><svg class="icon"><use href="icons.svg#i-shield"/></svg></button>
+        <button class="rail-button" aria-label="Настройки"><svg class="icon"><use href="icons.svg#i-settings"/></svg></button>
+      </nav>
+      <div class="rail-bottom">
+        <button class="rail-button" aria-label="Командная палитра"><svg class="icon"><use href="icons.svg#i-command"/></svg></button>
+        <span class="rail-avatar" title="Это устройство">А</span>
+      </div>
+    </aside>
+
+    <aside class="context">
+      <div class="context-head">
+        <div><div class="eyebrow">Личное пространство</div><h1>Свои устройства</h1></div>
+        <button class="plus-button" aria-label="Новый чат"><svg class="icon"><use href="icons.svg#i-plus"/></svg></button>
+      </div>
+      <div class="context-search"><svg class="icon"><use href="icons.svg#i-search"/></svg><span>Найти чат или действие</span><kbd>⌘K</kbd></div>
+      <div class="context-scroll">
+        <div class="section-label"><span>Чаты</span><span>2</span></div>
+        <button class="room selected">
+          <span class="room-icon"><svg class="icon"><use href="icons.svg#i-chat"/></svg></span>
+          <span class="room-copy"><strong>Свои устройства</strong><small>Все рядом</small></span>
+          <span class="unread">3</span>
+        </button>
+        <button class="room">
+          <span class="room-icon"><svg class="icon"><use href="icons.svg#i-users"/></svg></span>
+          <span class="room-copy"><strong>Семья</strong><small>Ксения, Алексей</small></span>
+        </button>
+        <button class="room">
+          <span class="room-icon"><svg class="icon"><use href="icons.svg#i-chat"/></svg></span>
+          <span class="room-copy"><strong>Ксения</strong><small>Личный диалог</small></span>
+        </button>
+
+        <div class="devices">
+          <div class="section-label"><span>Мои устройства</span><span>3</span></div>
+          <button class="device-row">
+            <span class="device-icon"><svg class="icon"><use href="icons.svg#i-monitor"/></svg></span>
+            <span class="device-copy"><strong>Ноутбук</strong><small>Это устройство</small></span>
+            <span class="online-dot"></span>
+          </button>
+          <button class="device-row">
+            <span class="device-icon"><svg class="icon"><use href="icons.svg#i-phone"/></svg></span>
+            <span class="device-copy"><strong>Телефон</strong><small>Был в сети 2 минуты назад</small></span>
+            <span class="online-dot"></span>
+          </button>
+          <button class="device-row">
+            <span class="device-icon"><svg class="icon"><use href="icons.svg#i-devices"/></svg></span>
+            <span class="device-copy"><strong>Рабочая станция</strong><small>Был в сети 1 час назад</small></span>
+            <span class="online-dot" style="background:var(--muted-soft)"></span>
+          </button>
+          <button class="connect-device"><svg class="icon"><use href="icons.svg#i-link"/></svg>Подключить устройство</button>
+        </div>
+      </div>
+      <div class="context-foot">
+        <div class="local-state"><svg class="icon"><use href="icons.svg#i-wifi"/></svg>Домашняя сеть · локально</div>
+        <button class="profile-button">
+          <span class="profile-avatar">А</span>
+          <span class="profile-copy"><strong>Алексей</strong><small>Это устройство</small></span>
+          <svg class="icon"><use href="icons.svg#i-settings"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="conversation">
+      <header class="conversation-head">
+        <div class="conversation-title">
+          <div class="eyebrow">Сейчас рядом</div>
+          <h2>Свои устройства</h2>
+          <div class="conversation-sub"><span class="online-dot"></span><span>3 устройства · общая лента</span></div>
+        </div>
+        <div class="head-actions">
+          <button class="icon-button" aria-label="Поиск"><svg class="icon"><use href="icons.svg#i-search"/></svg></button>
+          <button class="button secondary"><svg class="icon"><use href="icons.svg#i-users"/></svg><span>Участники</span></button>
+          <button class="button primary"><svg class="icon"><use href="icons.svg#i-link"/></svg><span>Подключить</span></button>
+          <button class="icon-button" aria-label="Ещё"><svg class="icon"><use href="icons.svg#i-more"/></svg></button>
+        </div>
+      </header>
+
+      <div class="status-strip">
+        <span class="item"><svg class="icon"><use href="icons.svg#i-wifi"/></svg>Домашняя сеть</span>
+        <span class="item"><svg class="icon"><use href="icons.svg#i-devices"/></svg>3 устройства онлайн</span>
+        <span class="spacer"></span>
+        <span class="item ephemeral"><svg class="icon"><use href="icons.svg#i-lock"/></svg>История до завершения чата</span>
+      </div>
+
+      <div class="thread">
+        <div class="day-divider">Сегодня</div>
+
+        <article class="message">
+          <span class="message-avatar">К</span>
+          <div>
+            <div class="message-head"><strong>Ксения · телефон</strong><time>10:42</time></div>
+            <p class="message-text">Скинула фото с телефона. Проверь, пожалуйста, что оно открылось на компьютере.</p>
+            <div class="message-file">
+              <span class="file-icon"><svg class="icon"><use href="icons.svg#i-image"/></svg></span>
+              <span class="file-copy"><strong>дача-утро.jpg</strong><small>3,8 МБ · фото</small></span>
+              <button class="file-download" aria-label="Скачать"><svg class="icon"><use href="icons.svg#i-download"/></svg></button>
+            </div>
+          </div>
+        </article>
+
+        <article class="message own">
+          <div>
+            <div class="message-head"><strong>Вы · ноутбук</strong><time>10:44</time></div>
+            <p class="message-text">Открылось. Файл уже на компьютере, можно удалять с телефона.</p>
+          </div>
+        </article>
+
+        <article class="message">
+          <span class="message-avatar">К</span>
+          <div>
+            <div class="message-head"><strong>Ксения · телефон</strong><time>10:45</time></div>
+            <p class="message-text">Тогда забираю ноутбук и выхожу. Встретимся на кухне.</p>
+          </div>
+        </article>
+
+        <div class="security-note"><svg class="icon"><use href="icons.svg#i-lock"/></svg>Файлы не покидают вашу домашнюю сеть</div>
+      </div>
+
+      <div class="composer-wrap">
+        <form class="composer">
+          <button type="button" class="attach-button" aria-label="Прикрепить файл"><svg class="icon"><use href="icons.svg#i-attach"/></svg></button>
+          <textarea rows="1" aria-label="Сообщение" placeholder="Написать своим…"></textarea>
+          <button type="button" class="send-button" aria-label="Отправить"><svg class="icon"><use href="icons.svg#i-arrow"/></svg></button>
+        </form>
+        <div class="composer-hint"><span class="left"><svg class="icon"><use href="icons.svg#i-wifi"/></svg>Напрямую в вашей сети</span><span>Enter — отправить · Shift + Enter — новая строка</span></div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

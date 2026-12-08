@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="dsh-design" content="web">
+<title>Рядом — Настройки и доверие</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="mock.css">
+</head>
+<body>
+<div class="window" aria-hidden="true">
+  <div class="shell">
+    <aside class="rail">
+      <a class="rail-logo" href="#">р.</a>
+      <nav class="rail-nav">
+        <button class="rail-button active"><svg class="icon"><use href="icons.svg#i-chat"/></svg></button>
+        <button class="rail-button"><svg class="icon"><use href="icons.svg#i-devices"/></svg></button>
+        <button class="rail-button"><svg class="icon"><use href="icons.svg#i-files"/></svg></button>
+        <button class="rail-button"><svg class="icon"><use href="icons.svg#i-shield"/></svg></button>
+        <button class="rail-button"><svg class="icon"><use href="icons.svg#i-settings"/></svg></button>
+      </nav>
+      <div class="rail-bottom"><button class="rail-button"><svg class="icon"><use href="icons.svg#i-command"/></svg></button><span class="rail-avatar">А</span></div>
+    </aside>
+    <aside class="context">
+      <div class="context-head"><div><div class="ghost ghost-line short"></div><div class="ghost ghost-line medium" style="height:14px"></div></div></div>
+      <div class="ghost ghost-block"></div>
+      <div class="ghost-row"><span class="ghost-avatar"></span><span class="ghost-stack"><span class="ghost ghost-line"></span><span class="ghost ghost-line short"></span></span></div>
+      <div class="ghost-row"><span class="ghost-avatar round"></span><span class="ghost-stack"><span class="ghost ghost-line"></span><span class="ghost ghost-line short"></span></span></div>
+      <div class="ghost-row"><span class="ghost-avatar"></span><span class="ghost-stack"><span class="ghost ghost-line"></span><span class="ghost ghost-line short"></span></span></div>
+      <div class="ghost-row"><span class="ghost-avatar"></span><span class="ghost-stack"><span class="ghost ghost-line"></span><span class="ghost ghost-line short"></span></span></div>
+    </aside>
+    <main class="conversation">
+      <header class="conversation-head"><div><div class="ghost ghost-line short"></div><div class="ghost ghost-line medium" style="height:16px;margin-top:12px"></div><div class="ghost ghost-line short" style="margin-top:12px"></div></div></header>
+      <div class="status-strip"><span class="ghost ghost-line" style="width:170px"></span></div>
+      <div class="thread">
+        <div class="ghost-message"></div>
+        <div class="ghost-message own"></div>
+        <div class="ghost-message"></div>
+        <div class="ghost-message own"></div>
+      </div>
+      <div class="composer-wrap"><div class="ghost-block" style="height:52px"></div></div>
+    </main>
+  </div>
+</div>
+
+<div class="scrim"></div>
+<div class="settings-layer">
+  <aside class="settings-sheet" aria-label="Настройки">
+    <div class="settings-head">
+      <div><div class="eyebrow">Рядом · версия 0.7.3</div><h2>Настройки</h2></div>
+      <button class="icon-button" aria-label="Закрыть настройки"><svg class="icon"><use href="icons.svg#i-close"/></svg></button>
+    </div>
+    <div class="settings-body">
+      <section class="settings-section">
+        <h3>Это устройство</h3>
+        <div class="settings-card"><strong>Ноутбук Алексея</strong><small>Главное устройство · подключено по Wi-Fi</small></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Подключённые устройства</h3>
+        <div class="settings-row">
+          <span class="device-icon"><svg class="icon"><use href="icons.svg#i-phone"/></svg></span>
+          <span class="device-copy"><strong>Телефон Ксении</strong><small>В сети · 2 минуты назад</small></span>
+          <span class="online-dot"></span>
+        </div>
+        <div class="settings-row">
+          <span class="device-icon"><svg class="icon"><use href="icons.svg#i-monitor"/></svg></span>
+          <span class="device-copy"><strong>Рабочая станция</strong><small>В сети · 1 час назад</small></span>
+          <span class="online-dot"></span>
+        </div>
+        <button class="button secondary" style="width:100%;margin-top:8px"><svg class="icon"><use href="icons.svg#i-link"/></svg>Подключить ещё устройство</button>
+      </section>
+
+      <section class="settings-section">
+        <h3>Подключение</h3>
+        <p class="settings-card" style="margin:0 0 9px;font-size:12px;line-height:1.6;color:var(--muted)">Показывайте этот код только своим. Он действует 10 минут и работает один раз.</p>
+        <div class="settings-code"><span>4827 1905</span><button aria-label="Скопировать код"><svg class="icon"><use href="icons.svg#i-copy"/></svg></button></div>
+      </section>
+
+      <section class="settings-section">
+        <h3>Безопасность</h3>
+        <div class="settings-card"><small>Отпечаток сертификата главного</small><div class="fingerprint">A1:B2:7C:90:4D:18:EE:33<br>9F:02:6A:41:C8:BD:55:10</div></div>
+        <button class="settings-action"><span><svg class="icon"><use href="icons.svg#i-shield"/></svg>Сверить отпечаток</span><svg class="icon"><use href="icons.svg#i-chevron"/></svg></button>
+      </section>
+
+      <section class="settings-section">
+        <h3>История</h3>
+        <div class="settings-row"><span class="device-copy"><strong>12 сообщений · 4 файла</strong><small>История живёт до завершения чата</small></span></div>
+        <button class="settings-action"><span><svg class="icon"><use href="icons.svg#i-trash"/></svg>Очистить историю</span><svg class="icon"><use href="icons.svg#i-chevron"/></svg></button>
+      </section>
+
+      <section class="settings-section">
+        <h3>Обновления</h3>
+        <button class="settings-action"><span><svg class="icon"><use href="icons.svg#i-download"/></svg>Проверить обновления</span><span class="muted">0.7.3</span></button>
+      </section>
+    </div>
+    <div class="settings-footer"><span>Данные не покидают вашу сеть</span><button>Выйти</button></div>
+  </aside>
+</div>
+</body>
+</html>
