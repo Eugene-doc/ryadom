@@ -51,5 +51,9 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(launcher, /Создать ярлык/);
  assert.match(build, /WebView2\.Core\.dll/);
  assert.match(build, /WebView2Loader\.dll/);
+ assert.match(build, /tokens\.css/);
+ assert.match(build, /base\.css/);
+ assert.match(build, /shell\.css/);
+ assert.match(build, /ui-shell\.js/);
  assert.doesNotMatch(launcher, /--app=\\"\s*\+url/);
 });

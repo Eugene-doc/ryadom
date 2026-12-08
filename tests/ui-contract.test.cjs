@@ -39,6 +39,18 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /Забыть неактивные устройства/);
  assert.match(js, /data\.server\.protocol!==5/);
  for (const id of ['new-group-chat', 'group-dialog', 'invitations-dialog', 'members-dialog', 'invite-dialog', 'group-members-button', 'clear-events-button', 'check-updates-button', 'update-status']) assert.match(html, new RegExp(`id="${id}"`));
+ assert.match(html, /tokens\.css/);
+ assert.match(html, /base\.css/);
+ assert.match(html, /shell\.css/);
+ assert.match(html, /ui-shell\.js/);
+ assert.match(html, /class="app app-shell"/);
+ assert.match(html, /id="mobile-menu"/);
+ assert.match(html, /class="rail"/);
+ assert.match(html, /class="context-panel"/);
+ assert.match(html, /class="status-strip"/);
+ assert.match(html, /class="mobile-nav"/);
+ assert.match(fs.readFileSync(path.join(root, 'public/shell.css'), 'utf8'), /\.app\.app-shell/);
+ assert.match(fs.readFileSync(path.join(root, 'public/ui-shell.js'), 'utf8'), /data-rail/);
  assert.match(js, /createGroup/);
  assert.match(js, /respondInvitation/);
  assert.match(js, /decryptGroupMessage/);

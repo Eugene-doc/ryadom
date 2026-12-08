@@ -3,7 +3,7 @@
 <head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
  <meta name="theme-color" content="#f4f5f2"><title>Рядом — личный чат</title>
- <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css"><script src="/e2ee.js"></script><script src="/app.js" defer></script>
+ <link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/base.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/shell.css"><script src="/e2ee.js"></script><script src="/app.js" defer></script><script src="/ui-shell.js" defer></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -43,10 +43,23 @@
  </div><div class="join-caption">Рядом <span>·</span> Сделано для ваших устройств</div>
 </main>
 
-<div id="app" class="app" hidden>
- <aside class="sidebar">
+<div id="app" class="app app-shell" hidden>
+ <aside class="rail" aria-label="Быстрая навигация">
+  <a class="rail-logo" href="/" aria-label="Рядом">р.</a>
+  <nav class="rail-nav">
+   <button class="rail-button active" type="button" data-rail="chats" aria-label="Чаты" aria-current="page"><svg><use href="#i-chat"/></svg></button>
+   <button class="rail-button" type="button" data-rail="devices" aria-label="Устройства"><svg><use href="#i-monitor"/></svg></button>
+   <button class="rail-button" type="button" data-rail="files" aria-label="Файлы"><svg><use href="#i-download"/></svg></button>
+   <button class="rail-button" type="button" data-rail="security" aria-label="Безопасность"><svg><use href="#i-lock"/></svg></button>
+   <button class="rail-button" type="button" data-rail="settings" aria-label="Настройки"><svg><use href="#i-settings"/></svg></button>
+  </nav>
+  <div class="rail-spacer"></div>
+  <span class="rail-avatar" id="rail-avatar" aria-hidden="true">Я</span>
+ </aside>
+ <aside class="context-panel">
   <a class="brand" href="/" aria-label="Рядом, главный экран"><img src="/icon.svg" alt=""><span>рядом<span class="brand-dot">.</span></span></a>
   <div class="space-label">ЛИЧНОЕ ПРОСТРАНСТВО</div>
+  <div class="context-search" aria-label="Поиск по чатам и действиям"><svg><use href="#i-search"/></svg><span>Найти чат или действие</span><kbd>⌘K</kbd></div>
   <button class="room selected" id="all-room"><span class="room-icon"><svg><use href="#i-chat"/></svg></span><span><strong>Свои устройства</strong><small>Всё в одном чате</small></span><span class="room-dot"></span></button>
   <div class="devices-heading"><span>ЛИЧНЫЕ ДИАЛОГИ</span><span class="heading-actions"><button id="new-private-chat" class="icon-button" aria-label="Новый личный чат" title="Новый личный чат"><svg><use href="#i-plus"/></svg></button><button id="new-group-chat" class="icon-button" aria-label="Новая группа" title="Новая группа"><svg><use href="#i-users"/></svg></button></span></div>
   <div id="chat-list" class="device-list"></div>
@@ -56,7 +69,8 @@
   <div class="sidebar-bottom"><div class="local-card"><svg><use href="#i-wifi"/></svg><div><strong>В пределах вашей сети</strong><p>Переписка живёт<br>до завершения чата.</p></div></div><button class="profile" id="profile-button"><span class="avatar" id="profile-initial">Я</span><span><strong id="profile-name">Моё устройство</strong><small>Это устройство</small></span><svg><use href="#i-settings"/></svg></button></div>
  </aside>
  <section class="chat">
-  <header class="chat-header"><div class="header-title"><div class="header-mark"><svg><use href="#i-chat"/></svg></div><div><h1>Свои устройства</h1><div class="connection"><span id="connection-dot" class="status-dot"></span><span id="connection-text">Подключаемся…</span></div></div></div><div class="header-actions"><button id="header-clear-chat-button" class="button secondary header-clear" type="button" title="Очистить всю историю" aria-label="Очистить всю историю на всех устройствах" hidden><svg><use href="#i-trash"/></svg><span class="header-clear-label">Очистить всю историю</span></button><button id="search-toggle" class="icon-button" title="Поиск по загруженным сообщениям" aria-label="Поиск"><svg><use href="#i-search"/></svg></button><button id="downloads-button" class="icon-button" title="Открыть папку загрузок" aria-label="Загруженные файлы"><svg><use href="#i-download"/></svg></button><button id="group-members-button" class="button secondary" type="button" hidden>Участники</button><button id="connect-button" class="button secondary"><svg><use href="#i-link"/></svg><span>Подключить устройство</span></button><button id="mobile-settings" class="icon-button mobile-only" aria-label="Настройки"><svg><use href="#i-settings"/></svg></button></div></header>
+  <header class="chat-header"><div class="header-title"><div class="header-mark"><svg><use href="#i-chat"/></svg></div><div><h1>Свои устройства</h1><div class="connection"><span id="connection-dot" class="status-dot"></span><span id="connection-text">Подключаемся…</span></div></div></div><div class="header-actions"><button id="mobile-menu" class="icon-button mobile-menu" type="button" aria-label="Открыть меню" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button id="header-clear-chat-button" class="button secondary header-clear" type="button" title="Очистить всю историю" aria-label="Очистить всю историю на всех устройствах" hidden><svg><use href="#i-trash"/></svg><span class="header-clear-label">Очистить всю историю</span></button><button id="search-toggle" class="icon-button" title="Поиск по загруженным сообщениям" aria-label="Поиск"><svg><use href="#i-search"/></svg></button><button id="downloads-button" class="icon-button" title="Открыть папку загрузок" aria-label="Загруженные файлы"><svg><use href="#i-download"/></svg></button><button id="group-members-button" class="button secondary" type="button" hidden>Участники</button><button id="connect-button" class="button secondary"><svg><use href="#i-link"/></svg><span>Подключить устройство</span></button><button id="mobile-settings" class="icon-button mobile-only" aria-label="Настройки"><svg><use href="#i-settings"/></svg></button></div></header>
+  <div class="status-strip" aria-label="Состояние подключения"><span class="item"><svg><use href="#i-wifi"/></svg>Домашняя сеть</span><span class="item"><svg><use href="#i-monitor"/></svg>Локально</span><span class="spacer"></span><span class="item ephemeral"><svg><use href="#i-lock"/></svg>История до завершения чата</span></div>
   <div class="chat-toolbar"><div class="tabs" role="group" aria-label="Тип сообщений"><button class="tab active" id="tab-all" aria-pressed="true">Все сообщения</button><button class="tab" id="tab-media" aria-pressed="false">Фото и видео</button></div><span class="local-label" id="e2ee-label"><svg><use href="#i-lock"/></svg>Личный чат</span></div>
   <div id="invitations-banner" class="invitations-banner" hidden><button id="open-invitations" class="button secondary" type="button"><svg><use href="#i-users"/></svg>Приглашения <span id="invitation-count">0</span></button></div>
   <div id="search-bar" class="search-bar" hidden><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Поиск по загруженным сообщениям" aria-label="Поиск по загруженным сообщениям"><button id="search-close" class="icon-button" aria-label="Закрыть поиск"><svg><use href="#i-close"/></svg></button></div>
@@ -69,6 +83,12 @@
   <div class="composer-wrap"><div id="attachment-list" class="attachment-list" hidden></div><form id="message-form" class="composer"><button type="button" id="attach-button" class="attach-button" aria-label="Прикрепить фото, видео или файл" title="Прикрепить файл"><svg><use href="#i-plus"/></svg></button><textarea id="message-input" rows="1" maxlength="12000" placeholder="Напишите себе что-нибудь…" aria-label="Сообщение"></textarea><button id="send-button" class="send-button" type="submit" aria-label="Отправить" disabled><svg><use href="#i-arrow"/></svg></button></form><input id="file-input" type="file" multiple hidden><div class="composer-hint"><span><svg><use href="#i-wifi"/></svg>Передаётся напрямую в вашей сети</span><span class="key-hint">Enter — отправить · Shift + Enter — новая строка</span><span class="mobile-only">до 512 МБ</span></div></div>
   <div id="drop-overlay" class="drop-overlay" hidden><svg><use href="#i-download"/></svg><h2>Отпустите файлы здесь</h2><p>Фото, видео и всё, чем хочется поделиться</p></div>
  </section>
+ <nav class="mobile-nav" aria-label="Навигация">
+  <button type="button" class="active" data-mobile="chats" aria-current="page"><svg><use href="#i-chat"/></svg>Чаты</button>
+  <button type="button" data-mobile="devices"><svg><use href="#i-monitor"/></svg>Устройства</button>
+  <button type="button" data-mobile="files"><svg><use href="#i-download"/></svg>Файлы</button>
+  <button type="button" data-mobile="settings"><svg><use href="#i-settings"/></svg>Настройки</button>
+ </nav>
 </div>
 
 <dialog id="settings-dialog" class="settings-dialog"><div class="dialog-head"><div><span class="eyebrow">РЯДОМ · ВЕРСИЯ 0.7.3</span><h2 id="dialog-title">Подключение и устройства</h2></div><button class="icon-button" id="close-settings" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="dialog-body">
