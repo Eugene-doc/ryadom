@@ -11,7 +11,7 @@ test('0.8.0 versions and protocol are consistent', () => {
  const server = read('server.cjs');
  assert.equal(pkg.version, '0.8.0');
  assert.match(server, /const VERSION = '0\.8\.0'/);
- assert.match(server, /const PROTOCOL = 5/);
+ assert.match(server, /const PROTOCOL = 6/);
  assert.match(read('windows/AssemblyInfo.cs'), /0\.8\.0\.0/);
  assert.match(read('windows/RolePicker.cs'), /Рядом 0\.8\.0/);
  assert.match(read('public/index.html'), /ВЕРСИЯ 0\.8\.0/);
@@ -19,7 +19,7 @@ test('0.8.0 versions and protocol are consistent', () => {
  assert.match(read('android/AndroidManifest.xml'), /versionName="0\.8\.0"/);
  const host = read('android/src/local/ryadom/chat/ChatHost.java');
  assert.match(host, /VERSION="0\.8\.0"/);
- assert.match(host, /PROTOCOL=5/);
+ assert.match(host, /PROTOCOL=6/);
  assert.match(read('android/src/local/ryadom/chat/MainActivity.java'), /Рядом 0\.8\.0/);
  assert.match(read('scripts/build-windows.cjs'), /Ryadom-Windows-\$\{version\}\.exe/);
  assert.match(read('scripts/build-android.ps1'), /Ryadom-Android-\$Version\.apk/);

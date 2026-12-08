@@ -129,7 +129,7 @@ async function login() {
 async function pair(host, name) {
  const state = await req('/api/state', { cookie: host });
  const code = state.data.pairing.code;
- const pending = await req('/api/pair', { method: 'POST', body: { name, code, protocol: 5 } });
+ const pending = await req('/api/pair', { method: 'POST', body: { name, code, protocol: 6 } });
  assert.equal(pending.r.status, 202, JSON.stringify(pending.data) + logs);
  const approve = await req('/api/host/pair/approve', { method: 'POST', body: { requestId: pending.data.requestId }, cookie: host });
  assert.equal(approve.r.status, 200, logs);
@@ -172,10 +172,13 @@ test('private chat is scoped to its two members and exposes session keys', async
  await req('/api/keys', { method: 'POST', body: { publicKey: 'bob-public-key-0123456789', algorithm: 'ECDH-P256' }, cookie: bob });
  const keys = await req(`/api/keys?deviceIds=${aliceId},${bobId}`, { cookie: alice });
  assert.equal(keys.data.keys.length, 2);
- const sent = await req('/api/messages', { method: 'POST', body: { chatId, text: '{"v":1,"iv":"aXY=","data":"Y2lwaGVy"}', encrypted: true, requestId: 'private-msg-1' }, cookie: alice });
+ const sent = await req('/api/messages', { method: 'POST', body: { chatId, text: JSON.stringify({ v: 2, alg: 'A256GCM', iv: '0123456789abcdef', ct: 'Y2lwaGVyY2lwaGVydGV4dA' }), encrypted: true, e2eeVersion: 2, contentType: 'text', requestId: 'private-msg-1' }, cookie: alice });
  assert.equal(sent.r.status, 201, JSON.stringify(sent.data) + logs);
  assert.equal(sent.data.chatId, chatId);
  assert.equal(sent.data.encrypted, true);
+ assert.equal(sent.data.e2eeVersion, 2);
+ assert.equal(sent.data.contentType, 'text');
+ assert.equal(sent.data.recipientDeviceId, (await req('/api/state', { cookie: bob })).data.me.id);
  const bobMessages = await req(`/api/messages?chatId=${encodeURIComponent(chatId)}`, { cookie: bob });
  assert.equal(bobMessages.data.length, 1);
  assert.equal((await req(`/api/messages?chatId=${encodeURIComponent(chatId)}`, { cookie: stranger })).r.status, 403);
@@ -228,19 +231,19 @@ test('known device identity reconnects without a new pairing code', async () => 
  const state = await req('/api/state', { cookie: host });
  const deviceId = 'd1-' + 'a'.repeat(32);
  const deviceToken = 'b'.repeat(64);
- const pending = await req('/api/pair', { method: 'POST', body: { name: 'Знакомое устройство', code: state.data.pairing.code, deviceId, deviceToken, protocol: 5 } });
+ const pending = await req('/api/pair', { method: 'POST', body: { name: 'Знакомое устройство', code: state.data.pairing.code, deviceId, deviceToken, protocol: 6 } });
  assert.equal(pending.r.status, 202, JSON.stringify(pending.data) + logs);
  const approve = await req('/api/host/pair/approve', { method: 'POST', body: { requestId: pending.data.requestId }, cookie: host });
  assert.equal(approve.r.status, 200, logs);
  const status = await fetch(`${base}/api/pair/status?requestId=${encodeURIComponent(pending.data.requestId)}`);
  assert.equal(status.status, 200, logs);
- const auth = await req('/api/auth', { method: 'POST', body: { deviceId, deviceToken, protocol: 5 } });
+ const auth = await req('/api/auth', { method: 'POST', body: { deviceId, deviceToken, protocol: 6 } });
  assert.equal(auth.r.status, 200, JSON.stringify(auth.data) + logs);
  const cookie = auth.r.headers.get('set-cookie').split(';')[0];
  const restored = await req('/api/state', { cookie });
  assert.equal(restored.r.status, 200);
  assert.equal(restored.data.me.id, deviceId);
- assert.equal((await req('/api/auth', { method: 'POST', body: { deviceId, deviceToken: 'c'.repeat(64), protocol: 5 } })).r.status, 401);
+ assert.equal((await req('/api/auth', { method: 'POST', body: { deviceId, deviceToken: 'c'.repeat(64), protocol: 6 } })).r.status, 401);
 });
 
 test('clear revision rejects messages added after preview', async () => {

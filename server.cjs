@@ -9,7 +9,7 @@ const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
 const VERSION = '0.8.0';
-const PROTOCOL = 5;
+const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
 const DATA = process.env.RYADOM_DATA || path.join(process.env.LOCALAPPDATA || os.homedir(), 'Ryadom');
@@ -53,6 +53,10 @@ if (!columnExists('files', 'chatId')) { try { db.exec("ALTER TABLE files ADD COL
 if (!columnExists('files', 'messageId')) { try { db.exec('ALTER TABLE files ADD COLUMN messageId TEXT'); } catch {} }
 if (!columnExists('files', 'state')) { try { db.exec("ALTER TABLE files ADD COLUMN state TEXT NOT NULL DEFAULT 'ready'"); } catch {} }
 if (!columnExists('messages', 'encrypted')) { try { db.exec('ALTER TABLE messages ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0'); } catch {} }
+if (!columnExists('messages', 'e2eeVersion')) { try { db.exec('ALTER TABLE messages ADD COLUMN e2eeVersion INTEGER NOT NULL DEFAULT 0'); } catch {} }
+if (!columnExists('messages', 'sessionId')) { try { db.exec("ALTER TABLE messages ADD COLUMN sessionId TEXT NOT NULL DEFAULT ''"); } catch {} }
+if (!columnExists('messages', 'recipientDeviceId')) { try { db.exec('ALTER TABLE messages ADD COLUMN recipientDeviceId TEXT'); } catch {} }
+if (!columnExists('messages', 'contentType')) { try { db.exec('ALTER TABLE messages ADD COLUMN contentType TEXT'); } catch {} }
 if (!columnExists('messages', 'membershipVersion')) { try { db.exec('ALTER TABLE messages ADD COLUMN membershipVersion INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('files', 'encrypted')) { try { db.exec('ALTER TABLE files ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0'); } catch {} }
 if (!columnExists('chats', 'deletionRevision')) { try { db.exec('ALTER TABLE chats ADD COLUMN deletionRevision INTEGER NOT NULL DEFAULT 0'); } catch {} }
@@ -246,13 +250,13 @@ function closeClients(match, type) {
  }
  broadcast('devices', publicDevices());
 }
-function message(row) { return { ...row, encrypted: !!row.encrypted, file: row.file ? JSON.parse(row.file) : null, sessionId: chatRow().sessionId, term: chatRow().term }; }
-function addMessage(d, text, file, requestId, announce = true, chatId = 'legacy', encrypted = 0) {
+function message(row) { return { ...row, encrypted: !!row.encrypted, e2eeVersion: Number(row.e2eeVersion || 0), contentType: row.contentType || null, recipientDeviceId: row.recipientDeviceId || null, file: row.file ? JSON.parse(row.file) : null, sessionId: row.sessionId || chatRow().sessionId, term: chatRow().term }; }
+function addMessage(d, text, file, requestId, announce = true, chatId = 'legacy', encrypted = 0, e2eeMeta = null) {
  if (sessionEnding) throw error(409, 'Чат завершается. Новые сообщения недоступны');
  const old = db.prepare('SELECT * FROM messages WHERE requestId=?').get(requestId);
  if (old) { if (old.deletedAt) throw error(410, 'Сообщение было удалено'); if (old.deviceId !== d.id) throw error(409, 'Повторите отправку'); return message(old); }
  const id = crypto.randomUUID();
- db.prepare('INSERT INTO messages (id,deviceId,deviceName,text,file,created,requestId,chatId,encrypted) VALUES (?,?,?,?,?,?,?,?,?)').run(id, d.id, d.name, text, file ? JSON.stringify(file) : null, now(), requestId, chatId, encrypted ? 1 : 0);
+ db.prepare('INSERT INTO messages (id,deviceId,deviceName,text,file,created,requestId,chatId,encrypted,e2eeVersion,sessionId,recipientDeviceId,contentType) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, d.id, d.name, text, file ? JSON.stringify(file) : null, now(), requestId, chatId, encrypted ? 1 : 0, Number(e2eeMeta && e2eeMeta.version || 0), String(e2eeMeta && e2eeMeta.sessionId || ''), e2eeMeta && e2eeMeta.recipientDeviceId || null, e2eeMeta && e2eeMeta.contentType || null);
  const result = message(db.prepare('SELECT * FROM messages WHERE id=?').get(id));
  result.revision = bumpRevision(chatId);
  result.epoch = chatRow(chatId).epoch;
@@ -483,7 +487,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (route === '/api/auth' && req.method === 'POST') {
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 5');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 6');
    const deviceId = String(body.deviceId || '').toLowerCase();
    const token = String(body.deviceToken || '').toLowerCase();
    if (!/^d1-[0-9a-f]{32}$/.test(deviceId) || !/^[0-9a-f]{64}$/.test(token)) throw error(400, 'Некорректная идентичность устройства');
@@ -498,7 +502,7 @@ const server = http.createServer(async (req, res) => {
    attempts.set(ip, entry); if (++entry.count > PAIR_ATTEMPTS_PER_MIN) throw error(429, 'Слишком много попыток. Подождите минуту');
    prunePairs();
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 5');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 6');
    if (pairingDisabled()) throw error(403, 'Код истёк. Создайте новый код на главном устройстве');
    if (!safeEqual(String(body.code || '').replace(/\s/g, ''), pairing.code)) throw error(403, 'Неверный код подключения');
    const name = cleanName(body.name).slice(0, 40); if (!body.name?.trim()) throw error(400, 'Укажите имя устройства');
@@ -746,8 +750,20 @@ const server = http.createServer(async (req, res) => {
    }
    const limit = body.encrypted ? 64000 : 12000;
    if (!text || text.length > limit) throw error(400, `Сообщение должно содержать от 1 до ${limit} символов`);
+   if (body.encrypted) {
+    if (Number(body.e2eeVersion) !== 2 || String(body.contentType || 'text') !== 'text') throw error(400, 'Личные сообщения требуют E2EE v2');
+    if (chat.type !== 'private') throw error(400, 'Неизвестный тип зашифрованного чата');
+    let envelope;
+    try { envelope = JSON.parse(text); } catch { throw error(400, 'Некорректный E2EE v2 конверт'); }
+    if (!envelope || envelope.v !== 2 || envelope.alg !== 'A256GCM' || typeof envelope.iv !== 'string' || typeof envelope.ct !== 'string' || !/^[A-Za-z0-9_-]{16}$/.test(envelope.iv) || !/^[A-Za-z0-9_-]+$/.test(envelope.ct) || envelope.ct.length > limit) throw error(400, 'Некорректный E2EE v2 конверт');
+    const requestId = String(body.requestId || '');
+    if (!/^[A-Za-z0-9._:-]{8,80}$/.test(requestId)) throw error(400, 'Для E2EE v2 нужен requestId');
+    const recipientDeviceId = membersOf(chatId).find(id => id !== d.id);
+    if (!recipientDeviceId) throw error(400, 'Не найден второй участник диалога');
+    return send(res, 201, addMessage(d, text, null, requestId, true, chatId, 1, { version: 2, sessionId: chat.sessionId, recipientDeviceId, contentType: 'text' }));
+   }
    const requestId = String(body.requestId || crypto.randomUUID()).slice(0, 80);
-   return send(res, 201, addMessage(d, text, null, requestId, true, chatId, body.encrypted ? 1 : 0));
+   return send(res, 201, addMessage(d, text, null, requestId, true, chatId, 0));
   }
   if (route.startsWith('/api/messages/') && req.method === 'DELETE') {
    const id = decodeURIComponent(route.slice('/api/messages/'.length));

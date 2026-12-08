@@ -28,3 +28,17 @@ test('0.5 E2E derives the same chat key and encrypts text', async () => {
  assert.equal(await e2ee.decryptWithAad(bobGroup, box, aad), 'групповое сообщение');
  await assert.rejects(() => e2ee.decryptWithAad(bobGroup, box, aad.replace(':bob:', ':charlie:')));
 });
+
+test('E2EE v2 binds private text to session, chat, request and sender', async () => {
+ const alice = await e2ee.ensureIdentity('session-2', 'alice');
+ const bob = await e2ee.ensureIdentity('session-2', 'bob');
+ const aliceKey = await e2ee.derivePrivateV2Key(alice.privateJwk, bob.publicKey, 'session-2', 'private-a-b', 'text');
+ const bobKey = await e2ee.derivePrivateV2Key(bob.privateJwk, alice.publicKey, 'session-2', 'private-a-b', 'text');
+ const aad = e2ee.privateAad('session-2', 'private-a-b', 'req-1', 'alice', 'bob', 'text', '', -1, 0, 12);
+ const box = await e2ee.encryptPrivateV2(aliceKey, 'секрет v2', aad);
+ assert.equal(box.v, 2);
+ assert.ok(box.iv && box.ct);
+ assert.equal(new TextDecoder().decode(await e2ee.decryptPrivateV2(bobKey, box, aad)), 'секрет v2');
+ await assert.rejects(() => e2ee.decryptPrivateV2(bobKey, box, e2ee.privateAad('session-2', 'private-a-b', 'req-2', 'alice', 'bob', 'text', '', -1, 0, 12)));
+ await assert.rejects(() => e2ee.decryptPrivateV2(bobKey, { ...box, v: 1 }, aad));
+});

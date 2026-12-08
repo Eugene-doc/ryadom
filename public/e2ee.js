@@ -101,6 +101,37 @@
    hkdf, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
   );
  }
+ async function derivePrivateV2Key(privateJwk, peerPublicKey, sessionId, chatId, contentClass) {
+  const privateKey = await importPrivate(privateJwk);
+  const peerKey = await importPublic(peerPublicKey);
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: peerKey }, privateKey, 256);
+  const hkdf = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  const info = JSON.stringify(['ryadom-private-key', 2, String(sessionId), String(chatId), String(contentClass || 'text')]);
+  return crypto.subtle.deriveKey(
+   { name: 'HKDF', hash: 'SHA-256', salt: encoder.encode('ryadom-private-v2'), info: encoder.encode(info) },
+   hkdf, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+ }
+ function privateAad(sessionId, chatId, requestId, senderId, recipientId, contentType, transferId, chunkIndex, chunkCount, plaintextLength) {
+  return JSON.stringify(['ryadom-e2ee', 2, String(sessionId), String(chatId), String(requestId), String(senderId), String(recipientId), String(contentType), String(transferId || ''), Number(chunkIndex ?? -1), Number(chunkCount || 0), Number(plaintextLength || 0)]);
+ }
+ function strictB64url(value) {
+  if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) throw new Error('Некорректный base64url');
+  return fromB64url(value);
+ }
+ async function encryptPrivateV2(key, plaintext, aad) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = typeof plaintext === 'string' ? encoder.encode(plaintext) : new Uint8Array(plaintext);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(String(aad)), tagLength: 128 }, key, bytes));
+  return { v: 2, alg: 'A256GCM', iv: b64url(iv), ct: b64url(data) };
+ }
+ async function decryptPrivateV2(key, box, aad) {
+  const value = typeof box === 'string' ? JSON.parse(box) : box;
+  if (!value || value.v !== 2 || value.alg !== 'A256GCM') throw new Error('Некорректный E2EE v2 конверт');
+  const iv = strictB64url(value.iv); const ct = strictB64url(value.ct);
+  if (iv.length !== 12 || ct.length < 16) throw new Error('Некорректный E2EE v2 конверт');
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(String(aad)), tagLength: 128 }, key, ct));
+ }
  async function encryptWithAad(key, plaintext, aad) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: encoder.encode(aad) }, key, encoder.encode(String(plaintext))));
@@ -141,7 +172,7 @@
  function publicKeyFingerprint(publicKey) {
   return sha256(String(publicKey)).then(bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase());
  }
- const api = { available, ensureIdentity, deriveChatKey, derivePairKey, encryptText, decryptText, encryptWithAad, decryptWithAad, encryptBytes, decryptBytes, safetyNumber, publicKeyFingerprint, b64url, fromB64url, bytesToBase64, base64ToBytes };
+ const api = { available, ensureIdentity, deriveChatKey, derivePairKey, derivePrivateV2Key, privateAad, encryptPrivateV2, decryptPrivateV2, encryptText, decryptText, encryptWithAad, decryptWithAad, encryptBytes, decryptBytes, safetyNumber, publicKeyFingerprint, b64url, fromB64url, bytesToBase64, base64ToBytes };
  if (typeof module !== 'undefined' && module.exports) module.exports = api;
  root.RyadomE2EE = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

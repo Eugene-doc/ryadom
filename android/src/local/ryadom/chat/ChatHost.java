@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.8.0";static final int PROTOCOL=5;
+ static final String VERSION="0.8.0";static final int PROTOCOL=6;
  static final long MAX_FILE=512L*1024*1024;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
  final File directory,files,stateFile;final Assets assets;final List<String> addresses;final int port;
@@ -345,7 +345,8 @@ final class ChatHost implements AutoCloseable {
   request.reply(status,"application/json; charset=utf-8",value.toString().getBytes(StandardCharsets.UTF_8),headers);
  }
  private JSONObject addMessage(JSONObject device,String text,JSONObject file,String requestId) throws Exception { return addMessage(device,text,file,requestId,"legacy",false); }
- private JSONObject addMessage(JSONObject device,String text,JSONObject file,String requestId,String chatId,boolean encrypted) throws Exception {
+ private JSONObject addMessage(JSONObject device,String text,JSONObject file,String requestId,String chatId,boolean encrypted) throws Exception { return addMessage(device,text,file,requestId,chatId,encrypted,0,"",""); }
+ private JSONObject addMessage(JSONObject device,String text,JSONObject file,String requestId,String chatId,boolean encrypted,int e2eeVersion,String recipientDeviceId,String contentType) throws Exception {
   final JSONObject message;
   synchronized(this){
    JSONObject old=find(state.getJSONArray("messages"),"requestId",requestId);
@@ -353,7 +354,7 @@ final class ChatHost implements AutoCloseable {
    if(file!=null&&find(state.getJSONArray("devices"),"id",device.getString("id"))==null)throw new MiniHttp.Failure(401,"Доступ устройства отозван");
    JSONObject chat=chatFor(chatId);long revision=(chat==null?0:chat.optLong("revision",0))+1;
    if(file!=null)file.put("chatId",chatId).put("state","ready");
-   message=new JSONObject().put("seq",state.getLong("seq")+1).put("id",UUID.randomUUID().toString()).put("deviceId",device.getString("id")).put("deviceName",device.getString("name")).put("text",text).put("file",file==null?JSONObject.NULL:file).put("created",now()).put("requestId",requestId).put("chatId",chatId).put("encrypted",encrypted).put("membershipVersion",chat==null?0:chat.optInt("membershipVersion",0)).put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("revision",revision).put("epoch",chat==null?0:chat.optLong("epoch",0));
+   message=new JSONObject().put("seq",state.getLong("seq")+1).put("id",UUID.randomUUID().toString()).put("deviceId",device.getString("id")).put("deviceName",device.getString("name")).put("text",text).put("file",file==null?JSONObject.NULL:file).put("created",now()).put("requestId",requestId).put("chatId",chatId).put("encrypted",encrypted).put("e2eeVersion",e2eeVersion).put("recipientDeviceId",recipientDeviceId.isEmpty()?JSONObject.NULL:recipientDeviceId).put("contentType",contentType.isEmpty()?JSONObject.NULL:contentType).put("membershipVersion",chat==null?0:chat.optInt("membershipVersion",0)).put("sessionId",state.getJSONObject("chat").optString("sessionId")).put("revision",revision).put("epoch",chat==null?0:chat.optLong("epoch",0));
    if(file!=null)file.put("messageId",message.getString("id"));
    final JSONObject created=message;
    change(next->{
@@ -453,7 +454,7 @@ final class ChatHost implements AutoCloseable {
   }
   if(route.equals("/api/auth")&&request.method.equals("POST")){
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 5");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 6");
    String requestedId=body.optString("deviceId","").toLowerCase(Locale.ROOT),requestedToken=body.optString("deviceToken","").toLowerCase(Locale.ROOT);
    if(!requestedId.matches("d1-[0-9a-f]{32}")||!requestedToken.matches("[0-9a-f]{64}"))throw new MiniHttp.Failure(400,"Некорректная идентичность устройства");
    JSONObject device;String raw;
@@ -464,7 +465,7 @@ final class ChatHost implements AutoCloseable {
   if(route.equals("/api/pair")&&request.method.equals("POST")){
    synchronized(this){long[] attempt=attempts.get(remote);long nowMs=System.currentTimeMillis();if(attempt==null||attempt[1]<nowMs){attempt=new long[]{0,nowMs+60000};attempts.put(remote,attempt);}if(++attempt[0]>pairAttempts)throw new MiniHttp.Failure(429,"Слишком много попыток. Подождите минуту");}
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 5");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 6");
    final String requestId;final String deviceName,finalDeviceId,finalTokenHash;
    synchronized(this){
     prunePairs();
@@ -625,6 +626,17 @@ final class ChatHost implements AutoCloseable {
     for(String member:members){JSONObject own=groupMessageFor(created,member);if(own!=null)broadcastToDevices(new LinkedHashSet<>(Collections.singleton(member)),"message",own);}request.json(201,groupMessageFor(created,deviceId).toString());return;
    }
    int limit=encrypted?64000:12000;if(text.isEmpty()||text.length()>limit)throw new MiniHttp.Failure(400,"Сообщение должно содержать от 1 до "+limit+" символов");
+   if(encrypted){
+    if(body.optInt("e2eeVersion",0)!=2||!"text".equals(body.optString("contentType","text")))throw new MiniHttp.Failure(400,"Личные сообщения требуют E2EE v2");
+    if(chat==null||!"private".equals(chat.optString("type")))throw new MiniHttp.Failure(400,"Неизвестный тип зашифрованного чата");
+    JSONObject envelope;try{envelope=new JSONObject(text);}catch(Exception e){throw new MiniHttp.Failure(400,"Некорректный E2EE v2 конверт");}
+    String iv=envelope.optString("iv",""),ct=envelope.optString("ct","");
+    if(envelope.optInt("v",0)!=2||!"A256GCM".equals(envelope.optString("alg"))||!iv.matches("[A-Za-z0-9_-]{16}")||!ct.matches("[A-Za-z0-9_-]+")||ct.length()>limit)throw new MiniHttp.Failure(400,"Некорректный E2EE v2 конверт");
+    String requestId=body.optString("requestId","");if(!requestId.matches("[A-Za-z0-9._:-]{8,80}"))throw new MiniHttp.Failure(400,"Для E2EE v2 нужен requestId");
+    String recipientDeviceId=null;for(String member:membersOf(chatId))if(!member.equals(deviceId)){recipientDeviceId=member;break;}
+    if(recipientDeviceId==null)throw new MiniHttp.Failure(400,"Не найден второй участник диалога");
+    request.json(201,addMessage(device,text,null,requestId,chatId,true,2,recipientDeviceId,"text").toString());return;
+   }
    String requestId=body.optString("requestId","");if(requestId.isEmpty())requestId=UUID.randomUUID().toString();
    request.json(201,addMessage(device,text,null,requestId.substring(0,Math.min(80,requestId.length())),chatId,encrypted).toString());return;
   }
