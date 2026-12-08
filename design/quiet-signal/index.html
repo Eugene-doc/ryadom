@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quiet Signal · визуальный борд</title>
+<style>
+:root{
+ --bg:#f4f5f2;--paper:#fff;--ink:#111614;--muted:#5e6a63;--line:#dde3dd;
+ --blue:#2457f5;--teal:#0f8f8e;--teal-ink:#0b6f6e;--soft:#e9edf8;--warm:#f0eee8;
+ --sans:"Segoe UI Variable","Segoe UI",Inter,system-ui,-apple-system,sans-serif;
+ --radius:14px;--shadow:0 1px 2px rgb(17 22 20 / .04),0 18px 50px rgb(17 22 20 / .06);
+}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px}
+body{margin:0;min-height:100vh;background:
+ radial-gradient(900px 500px at 82% -10%,#e7ecf9 0,transparent 64%),
+ radial-gradient(700px 420px at -8% 28%,#e9eee9 0,transparent 62%),
+ var(--bg)}
+a{color:var(--blue)}
+.board{max-width:1500px;margin:0 auto;padding:36px 42px 52px}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin-bottom:30px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{width:42px;height:42px;border-radius:13px;background:var(--blue);color:#fff!important;display:grid;place-items:center;font-weight:700;font-size:20px;letter-spacing:-.06em;box-shadow:0 8px 20px rgb(36 87 245 / .22)}
+.brand strong{display:block;font-size:17px;letter-spacing:-.02em}
+.brand .mark{font-size:17px;letter-spacing:-.06em}\n.brand span{display:block;font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:.09em;text-transform:uppercase}
+.top-note{max-width:390px;text-align:right;color:var(--muted);font-size:12px;line-height:1.65}
+.top-note b{color:var(--ink);font-weight:600}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(360px,.95fr);gap:50px;align-items:end;padding:12px 0 36px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--teal-ink);font-weight:700;margin-bottom:15px}
+h1{font-size:clamp(38px,5.1vw,72px);line-height:.98;letter-spacing:-.055em;font-weight:620;margin:0;max-width:740px}
+h1 em{font-style:normal;color:var(--blue)}
+.hero p{font-size:14px;line-height:1.75;color:var(--muted);margin:20px 0 0;max-width:520px}
+.hero-side{padding-bottom:3px}
+.side-label{font-size:12px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:15px}
+.palette{display:flex;flex-wrap:wrap;gap:10px}
+.swatch{min-width:94px;padding:9px 10px 10px;border:1px solid var(--line);border-radius:11px;background:rgb(255 255 255 / .52)}
+.chip{display:block;height:30px;border-radius:7px;border:1px solid rgb(17 22 20 / .07);margin-bottom:8px}
+.swatch small{display:block;color:var(--muted);font-size:12px;line-height:1.25}
+.swatch b{display:block;font-size:12px;font-weight:600;margin-bottom:2px}
+.principles{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.principle{border:1px solid var(--line);background:#fff9;border-radius:999px;padding:7px 10px;font-size:12px;color:var(--muted)}
+.principle b{color:var(--ink);font-weight:600}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:38px 0 15px}
+.section-head h2{font-size:17px;letter-spacing:-.025em;font-weight:600;margin:0}
+.section-head span{font-size:12px;color:var(--muted)}
+.feature{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.45fr);gap:18px;align-items:stretch}
+.frame{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.frame img{display:block;width:100%;height:auto}
+.caption{padding:14px 16px 16px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.caption h3{font-size:14px;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.caption p{font-size:12px;line-height:1.55;color:var(--muted);margin:0;max-width:60ch}
+.tag{flex:0 0 auto;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal-ink);border:1px solid #c9e1dc;background:#f0faf7;border-radius:999px;padding:6px 8px}
+.note{padding:20px;display:flex;flex-direction:column;justify-content:space-between;background:var(--ink);color:#f4f6f2;border-radius:var(--radius);min-height:100%}
+.note h3{font-size:22px;line-height:1.12;letter-spacing:-.04em;font-weight:550;margin:0}
+.note p{font-size:12px;line-height:1.7;color:#b9c3bd;margin:14px 0 0}
+.note ul{list-style:none;padding:0;margin:20px 0 0;display:grid;gap:9px}
+.note li{font-size:12px;line-height:1.45;color:#dfe7e1;padding-left:18px;position:relative}
+.note li:before{content:"";position:absolute;left:0;top:.52em;width:7px;height:7px;border-radius:50%;background:var(--teal)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.mobile-wrap{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:36px;align-items:center;margin-top:18px;padding:24px 28px;background:var(--warm);border:1px solid #e5e1d9;border-radius:18px}
+.phone{max-width:330px;border-radius:26px;overflow:hidden;border:1px solid #d7d2c8;box-shadow:0 20px 44px rgb(40 37 31 /.14);background:#111614}
+.phone img{display:block;width:100%;height:auto}
+.mobile-copy h2{font-size:30px;line-height:1.05;letter-spacing:-.045em;font-weight:570;margin:0;max-width:350px}
+.mobile-copy p{font-size:12px;line-height:1.7;color:var(--muted);margin:14px 0 0;max-width:380px}
+.mobile-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.mobile-tags b{font-size:12px;font-weight:600;color:var(--ink);border:1px solid #d9d5cb;background:#fff8;padding:7px 9px;border-radius:7px}
+.footer{display:flex;justify-content:space-between;gap:20px;border-top:1px solid var(--line);margin-top:34px;padding-top:15px;color:var(--muted);font-size:12px;line-height:1.6}
+.footer b{color:var(--ink);font-weight:600}
+@media(max-width:1080px){
+ .board{padding:30px 26px 42px}.hero{grid-template-columns:1fr;gap:26px}.top{flex-direction:column}.top-note{text-align:left;max-width:560px}
+ .feature{grid-template-columns:1fr}.note{min-height:auto}.grid{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+ .board{padding:22px 16px 32px}.hero{padding-top:0}h1{font-size:42px}.top-note{font-size:12px}
+ .section-head{margin:28px 0 12px}.section-head span{display:none}.caption{display:block}.tag{display:inline-block;margin-top:9px}
+ .mobile-wrap{grid-template-columns:1fr;padding:20px}.phone{max-width:290px;margin:auto}.mobile-copy h2{font-size:26px;margin-top:4px}
+ .footer{display:block}.footer span{display:block;margin-top:4px}
+}
+</style>
+</head>
+<body>
+<div class="board">
+ <header class="top">
+  <div class="brand"><span class="mark">р.</span><div><strong>Рядом</strong><span>Quiet Signal · visual board</span></div></div>
+  <div class="top-note"><b>Это не финальный интерфейс.</b> Четыре концепта, чтобы увидеть палитру, композицию и характер. Текст на картинках сгенерирован и местами искажён — в реальной вёрстке он будет нормальным.</div>
+ </header>
+
+ <section class="hero">
+  <div>
+   <div class="eyebrow">Направление 1 · спокойный инструмент</div>
+   <h1>Не ещё один чат.<br><em>Свой тихий пульт.</em></h1>
+   <p>Тёплый светлый фон, чернильный текст, один кобальтовый акцент. Рейл вместо широкого сайдбара, статус локальной сети наверху и настройки как боковой лист — чтобы «Рядом» ощущался личным инструментом, а не копией ChatGPT.</p>
+  </div>
+  <div class="hero-side">
+   <div class="side-label">Палитра по ролям</div>
+   <div class="palette">
+    <div class="swatch"><span class="chip" style="background:#f4f5f2"></span><b>Тёплый фон</b><small>воздух, а не серый офис</small></div>
+    <div class="swatch"><span class="chip" style="background:#fff"></span><b>Поверхность</b><small>чат, панели, листы</small></div>
+    <div class="swatch"><span class="chip" style="background:#111614"></span><b>Чернила</b><small>основной текст</small></div>
+    <div class="swatch"><span class="chip" style="background:#2457f5"></span><b>Кобальт</b><small>одно главное действие</small></div>
+    <div class="swatch"><span class="chip" style="background:#0f8f8e"></span><b>Локальный</b><small>сеть и присутствие</small></div>
+    <div class="swatch"><span class="chip" style="background:#dde3dd"></span><b>Линия</b><small>структура без рамок</small></div>
+   </div>
+   <div class="principles"><span class="principle"><b>Рейл</b> вместо широкого меню</span><span class="principle"><b>Воздух</b> вместо карточек</span><span class="principle"><b>Один</b> акцент</span></div>
+  </div>
+ </section>
+
+ <div class="section-head"><h2>Основное окно</h2><span>Windows · 16:9 · Quiet Signal</span></div>
+ <section class="feature">
+  <figure class="frame" style="margin:0">
+   <img src="assets/main.jpg" alt="Концепт основного окна Рядом: узкий рейл, панель устройств, спокойная лента сообщений">
+   <figcaption class="caption"><div><h3>Рейл · контекст · лента</h3><p>Слева только иконки и присутствие. Рядом — «Свои устройства» и диалоги. В центре — воздушная лента без хвостов пузырей, с тонкими временными метками.</p></div><span class="tag">основа</span></figcaption>
+  </figure>
+  <aside class="note">
+   <div>
+    <h3>Почему это<br>не ChatGPT</h3>
+    <p>Широкий сайдбар заменён на рейл. Статус «Домашняя сеть · 4 устройства · история до завершения» вынесен в верхнюю строку и стал частью продукта, а не мелкой подписью.</p>
+   </div>
+   <ul><li>Один кобальтовый акцент — только на главном действии</li><li>Тонкие линии вместо тяжёлых карточек</li><li>Редакционная лента вместо безликих пузырей</li></ul>
+  </aside>
+ </section>
+
+ <div class="section-head"><h2>Альтернативная компоновка</h2><span>командная палитра · инспектор устройства</span></div>
+ <section class="feature">
+  <figure class="frame" style="margin:0">
+   <img src="assets/palette.jpg" alt="Концепт с командной палитрой и правым инспектором устройства">
+   <figcaption class="caption"><div><h3>Ctrl + K и правый контекст</h3><p>Палитра команд для переключения чатов, устройств и настроек. Справа — выбранное устройство: сеть, отпечаток, хранилище. Это делает «локальность» видимой.</p></div><span class="tag">акцент</span></figcaption>
+  </figure>
+  <aside class="note" style="background:#f0f3fb;color:var(--ink);border:1px solid #dbe3f7">
+   <div>
+    <h3 style="color:var(--ink)">Что здесь важно</h3>
+    <p style="color:var(--muted)">Командная палитра не заменяет навигацию, а ускоряет её. Инспектор не дублирует настройки — он показывает состояние выбранного устройства в контексте чата.</p>
+   </div>
+   <ul><li style="color:var(--muted)">Поиск и действия в одном месте</li><li style="color:var(--muted)">Правая панель объясняет доверие</li><li style="color:var(--muted)">Ничего не мигает и не перекрывает чат</li></ul>
+  </aside>
+ </section>
+
+ <div class="section-head"><h2>Настройки и доверие</h2><span>боковой лист вместо модального окна</span></div>
+ <section class="feature">
+  <figure class="frame" style="margin:0">
+   <img src="assets/settings.jpg" alt="Концепт настроек Рядом в виде правого бокового листа">
+   <figcaption class="caption"><div><h3>Настройки рядом с контекстом</h3><p>Устройства, pairing-код, отпечаток, история и обновления собраны в один спокойный лист. Основной чат остаётся видимым — не нужно терять контекст.</p></div><span class="tag">D · native polish</span></figcaption>
+  </figure>
+  <aside class="note" style="background:#f4f8f4;color:var(--ink);border:1px solid #dbe6d9">
+   <div>
+    <h3 style="color:var(--ink)">D: Windows-слой</h3>
+    <p style="color:var(--muted)">Тонкий titlebar, лёгкий mica-фон, аккуратные системные кнопки. Не «скин Windows», а спокойная интеграция с системой.</p>
+   </div>
+   <ul><li style="color:var(--muted)">Меньше визуального шума</li><li style="color:var(--muted)">Крупные зоны нажатия</li><li style="color:var(--muted)">Один лист вместо длинной простыни</li></ul>
+  </aside>
+ </section>
+
+ <div class="section-head"><h2>Android</h2><span>тот же характер · другая компоновка</span></div>
+ <section class="mobile-wrap">
+  <div class="phone"><img src="assets/mobile.jpg" alt="Мобильный концепт Рядом с нижней навигацией"></div>
+  <div class="mobile-copy">
+   <div class="eyebrow">Не уменьшенный desktop</div>
+   <h2>Нижняя навигация, а не спрятанный сайдбар.</h2>
+   <p>На телефоне чаты, устройства, файлы и настройки всегда под большим пальцем. Сверху — короткий статус локальной сети и устройства, без лишних панелей.</p>
+   <div class="mobile-tags"><b>44 px touch targets</b><b>safe-area</b><b>no hover-only actions</b><b>light + dark</b></div>
+  </div>
+ </section>
+
+ <footer class="footer"><span><b>Следующий шаг:</b> выбрать композицию-основу — 1, 2, 3 или гибрид.</span><span><b>Важно:</b> это концепты, не финальная вёрстка.</span></footer>
+</div>
+</body>
+</html>
