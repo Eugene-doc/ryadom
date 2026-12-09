@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -331,7 +331,7 @@ function sniff(file) {
  return 'application/octet-stream';
 }
 function getAsset(name) { return sea.isSea() ? Buffer.from(sea.getAsset(name)) : fs.readFileSync(path.join(__dirname, 'public', name)); }
-const assetNames = ['index.html', 'app.js', 'e2ee.js', 'style.css', 'tokens.css', 'base.css', 'shell.css', 'chat.css', 'settings.css', 'archive.js', 'archive-ui.js', 'ui-shell.js', 'icon.svg'];
+const assetNames = ['index.html', 'app.js', 'e2ee.js', 'style.css', 'tokens.css', 'base.css', 'shell.css', 'chat.css', 'settings.css', 'archive.js', 'ui-shell.js', 'icon.svg'];
 const assets = new Map(assetNames.map(x => [x, getAsset(x)]));
 
 const clients = new Map();

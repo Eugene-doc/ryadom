@@ -44,12 +44,6 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /shell\.css/);
  assert.match(html, /chat\.css/);
  assert.match(html, /settings\.css/);
- assert.match(html, /archive\.js/);
- assert.match(html, /archive-ui\.js/);
- assert.match(html, /id="archive-section"/);
- assert.match(html, /id="export-archive"/);
- assert.match(html, /id="import-archive"/);
- assert.match(html, /id="archive-export-dialog"/);
  assert.match(html, /ui-shell\.js/);
  assert.match(html, /class="app app-shell"/);
  assert.match(html, /id="mobile-menu"/);

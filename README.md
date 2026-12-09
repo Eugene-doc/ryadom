@@ -1,12 +1,12 @@
-# Рядом 0.8.1
+# Рядом 0.8.2
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.1/Ryadom-Windows-0.8.1.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.1/Ryadom-Setup-0.8.1.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.1/Ryadom-Android-0.8.1.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.1)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.2/Ryadom-Windows-0.8.2.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.2/Ryadom-Setup-0.8.2.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.2/Ryadom-Android-0.8.2.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.2)**
 
-Portable: `Ryadom-Windows-0.8.1.exe` · установщик: `Ryadom-Setup-0.8.1.exe` · Android: `Ryadom-Android-0.8.1.apk`.
+Portable: `Ryadom-Windows-0.8.2.exe` · установщик: `Ryadom-Setup-0.8.2.exe` · Android: `Ryadom-Android-0.8.2.apk`.
 
-**[Что нового в 0.8.1](docs/releases/0.8.1.md)** — protocol 6, E2EE v2 и шифрованный архив истории.
+**[Что нового в 0.8.2](docs/releases/0.8.2.md)** — убрано незавершённое окно архива.
 
 ## Возможности
 
@@ -48,7 +48,7 @@ Portable: `Ryadom-Windows-0.8.1.exe` · установщик: `Ryadom-Setup-0.8.
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.8.1.md](docs/releases/0.8.1.md) | Подробные примечания к текущему выпуску 0.8.1. |
+| [docs/releases/0.8.2.md](docs/releases/0.8.2.md) | Примечания к текущему выпуску 0.8.2. |
 | [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |

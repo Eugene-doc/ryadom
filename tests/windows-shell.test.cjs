@@ -57,8 +57,6 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(build, /shell\.css/);
  assert.match(build, /chat\.css/);
  assert.match(build, /settings\.css/);
- assert.match(build, /archive\.js/);
- assert.match(build, /archive-ui\.js/);
  assert.match(build, /ui-shell\.js/);
  assert.match(build, /WindowChrome\.cs/);
  assert.match(chrome, /DwmSetWindowAttribute/);
