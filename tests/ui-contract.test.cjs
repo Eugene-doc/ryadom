@@ -70,3 +70,14 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(js, /checkUpdatesFromApp/);
  assert.match(fs.readFileSync(path.join(root, 'windows/ChatWindow.cs'), 'utf8'), /checkUpdates/);
 });
+
+test('logout-all returns to role picker instead of the join screen', () => {
+ const line = js.split('\n').find(value => value.includes("$('logout-all').onclick"));
+ assert.ok(line, 'logout-all handler is missing');
+ assert.match(line, /\/api\/host\/logout-all/);
+ assert.match(line, /\/api\/local\/choose-role/);
+ assert.match(line, /window\.ryadom\.chooseRole/);
+ const window = fs.readFileSync(path.join(root, 'windows/ChatWindow.cs'), 'utf8');
+ assert.match(window, /message == "chooseRole"/);
+ assert.match(window, /chooseRole:function\(\)/);
+});

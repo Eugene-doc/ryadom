@@ -121,6 +121,7 @@ namespace Ryadom {
      string message = b.TryGetWebMessageAsString();
      if (message == "openDownloads") { OpenDownloads(); return; }
      if (message == "checkUpdates") { if (checkUpdates != null) { try { BeginInvoke(checkUpdates); } catch { } } return; }
+     if (message == "chooseRole") { try { File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "choose-role"), "choose"); } catch { } return; }
      if (message != null && message.StartsWith("theme:", StringComparison.Ordinal)) {
       bool dark = message.Substring(6) == "dark";
       try { BeginInvoke(new Action(() => WindowChrome.Apply(this, dark))); } catch { }
@@ -139,7 +140,7 @@ namespace Ryadom {
      do { path = Path.Combine(downloads, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-" + name); } while (File.Exists(path) || File.Exists(path + ".crdownload"));
      b.ResultFilePath = path; b.Handled = true; lastDownload = path;
     };
-    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');},setTheme:function(value){window.chrome.webview.postMessage('theme:'+value);}};").ContinueWith(task => {
+    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={chooseRole:function(){window.chrome.webview.postMessage('chooseRole');},appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');},setTheme:function(value){window.chrome.webview.postMessage('theme:'+value);}};").ContinueWith(task => {
      if (task.IsFaulted) { Fail(task.Exception); return; }
      scriptsReady = true;
      if (string.IsNullOrEmpty(pendingUrl)) return;

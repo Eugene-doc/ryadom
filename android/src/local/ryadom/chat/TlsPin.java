@@ -52,7 +52,7 @@ final class TlsPin {
   }catch(IOException e){
    try{plain.close();}catch(Exception ignored){}
    if(pinner.failure!=null)throw pinner.failure;
-   if(e instanceof SSLException)throw new IOException("Главное устройство не поддерживает защищённое соединение. Обновите приложение Рядом на главном устройстве.",e);
+   if(e instanceof SSLException)throw new IOException("Главное устройство не поддерживает защищённое соединение. Обновите приложение BesideBox на главном устройстве.",e);
    throw e;
   }catch(GeneralSecurityException e){
    try{plain.close();}catch(Exception ignored){}
@@ -77,7 +77,7 @@ final class TlsPin {
   out.flush();
   String text=read(socket.getInputStream());
   if(!text.startsWith("HTTP/1.1 200")&&!text.startsWith("HTTP/1.0 200"))throw new IOException("Главное устройство не ответило по защищённому каналу.");
-  if(!text.contains("\"app\":\"ryadom\""))throw new IOException("По адресу отвечает не Рядом.");
+  if(!text.contains("\"app\":\"ryadom\""))throw new IOException("По адресу отвечает не BesideBox.");
   return text;
  }
  private static String read(InputStream input) throws IOException {

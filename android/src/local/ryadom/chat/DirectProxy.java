@@ -33,7 +33,7 @@ final class DirectProxy implements AutoCloseable {
    while(true){String line=MiniHttp.line(in,8192);if(line.isEmpty())break;total+=line.length();if(total>32768)throw new IOException("Headers too large");if(line.toLowerCase(Locale.ROOT).startsWith("set-cookie: ryadom_sid="))line="Set-Cookie: "+cookie+"="+line.substring("set-cookie: ryadom_sid=".length());response.append(line).append("\r\n");}
    response.append("\r\n");r.out.write(response.toString().getBytes(StandardCharsets.ISO_8859_1));r.out.flush();r.sent=true;MiniHttp.copy(in,r.out,-1);
   }catch(TlsPin.PinMismatch e){if(r.sent)throw e;throw new MiniHttp.Failure(503,e.getMessage());}
-  catch(IOException e){if(r.sent)throw e;throw new MiniHttp.Failure(503,"Нет прямой связи с главным устройством. Проверьте Wi-Fi, изоляцию роутера и исключение «Рядом» в Happ.");}
+  catch(IOException e){if(r.sent)throw e;throw new MiniHttp.Failure(503,"Нет прямой связи с главным устройством. Проверьте Wi-Fi, изоляцию роутера и исключение «BesideBox» в Happ.");}
  }
  public void close(){http.close();}
 }

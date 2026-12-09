@@ -81,6 +81,7 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public String deviceToken(){return identity==null?"":identity.token;}
   @JavascriptInterface public void saveRoster(String value){try{File file=new File(getFilesDir(),"trust-roster.json");File temporary=new File(file.getPath()+".tmp");try(FileOutputStream out=new FileOutputStream(temporary)){out.write(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));out.getFD().sync();}if(!temporary.renameTo(file)){java.nio.file.Files.move(temporary.toPath(),file.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);}}catch(Exception ignored){}}
   @JavascriptInterface public void openDownloads(){runOnUiThread(MainActivity.this::showDownloads);}
+  @JavascriptInterface public void chooseRole(){runOnUiThread(()->{try{stopService(new Intent(MainActivity.this,HostService.class));HostService.active=null;}catch(Exception ignored){}new Handler(getMainLooper()).postDelayed(MainActivity.this::recreate,400);});}
  }
  private void rememberDownload(Uri uri,String name){
   try{
@@ -143,7 +144,7 @@ public final class MainActivity extends Activity {
   card.addView(text("Адрес указан в разделе «Подключить устройство». ПК может быть подключён кабелем, телефон — по Wi-Fi. Нужна одна подсеть без изоляции клиентов.",11,MUTED));
   errorText=text(error,12,0xffa65042);space(card,12);card.addView(errorText);space(card,12);
   connectButton=new Button(this);connectButton.setText("Подключиться  →");connectButton.setTextSize(14);connectButton.setAllCaps(false);connectButton.setTextColor(Color.WHITE);connectButton.setBackground(box(GREEN,10));card.addView(connectButton,params(-1,dp(49)));connectButton.setOnClickListener(v->connect());
-  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("BesideBox 0.8.5  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
+  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("BesideBox 0.8.6  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
  }
  /** Reject DNS names, public addresses, credentials, paths and ambiguous IPv4 forms. */
  static String validateServer(String value) throws Exception {

@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.8.5";static final int PROTOCOL=6;
+ static final String VERSION="0.8.6";static final int PROTOCOL=6;
  static final long MAX_FILE=512L*1024*1024;
  static final int FILE_CHUNK=4*1024*1024,FILE_CHUNKS=128;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
@@ -398,7 +398,7 @@ final class ChatHost implements AutoCloseable {
    chat.put("sessionId",sessionId).put("term",term[0]).put("hostDeviceId",hostId.isEmpty()?host.getString("id"):hostId).put("revision",0).put("deletionRevision",0).put("epoch",0);
   });
   File[] local=files.listFiles();boolean pending=false;if(local!=null)for(File file:local)try{if(!file.delete()&&file.exists())pending=true;}catch(Exception ignored){pending=true;}
-  if(pending)throw new IOException("Не удалось удалить остатки предыдущей истории. Закройте файлы Рядом и запустите снова.");
+  if(pending)throw new IOException("Не удалось удалить остатки предыдущей истории. Закройте файлы BesideBox и запустите снова.");
   File marker=new File(directory,"runtime.json");
   try(FileOutputStream out=new FileOutputStream(marker)){out.write(new JSONObject().put("state","ACTIVE").put("sessionId",sessionId).put("term",term[0]).put("hostDeviceId",hostId.isEmpty()?host.getString("id"):hostId).toString().getBytes(StandardCharsets.UTF_8));out.getFD().sync();}
  }
@@ -428,7 +428,7 @@ final class ChatHost implements AutoCloseable {
    String asset=route.equals("/")?"index.html":route.substring(1);String mime=asset.endsWith(".html")?"text/html; charset=utf-8":asset.endsWith(".js")?"text/javascript; charset=utf-8":asset.endsWith(".css")?"text/css; charset=utf-8":"image/svg+xml";
    request.reply(200,mime,assets.read(asset),null);return;
   }
-  if(route.equals("/api/health")&&request.method.equals("GET")){JSONObject chat=state.optJSONObject("chat");request.json(200,new JSONObject().put("app","ryadom").put("version",VERSION).put("protocol",PROTOCOL).put("name","Рядом на Android").put("tls","1").put("fingerprint",tls.fingerprint).put("sessionId",chat==null?"":chat.optString("sessionId")).put("term",chat==null?0:chat.optLong("term",0)).put("hostDeviceId",chat==null?"":chat.optString("hostDeviceId")).toString());return;}
+  if(route.equals("/api/health")&&request.method.equals("GET")){JSONObject chat=state.optJSONObject("chat");request.json(200,new JSONObject().put("app","ryadom").put("version",VERSION).put("protocol",PROTOCOL).put("name","BesideBox на Android").put("tls","1").put("fingerprint",tls.fingerprint).put("sessionId",chat==null?"":chat.optString("sessionId")).put("term",chat==null?0:chat.optLong("term",0)).put("hostDeviceId",chat==null?"":chat.optString("hostDeviceId")).toString());return;}
   if(route.startsWith("/api/local/")){
    if(route.equals("/api/local/choose-role")&&request.method.equals("POST")){
     if(!request.loopback())throw new MiniHttp.Failure(403,"Только на этом устройстве");
@@ -458,7 +458,7 @@ final class ChatHost implements AutoCloseable {
   }
   if(route.equals("/api/auth")&&request.method.equals("POST")){
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 6");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите BesideBox на этом устройстве до протокола 6");
    String requestedId=body.optString("deviceId","").toLowerCase(Locale.ROOT),requestedToken=body.optString("deviceToken","").toLowerCase(Locale.ROOT);
    if(!requestedId.matches("d1-[0-9a-f]{32}")||!requestedToken.matches("[0-9a-f]{64}"))throw new MiniHttp.Failure(400,"Некорректная идентичность устройства");
    JSONObject device;String raw;
@@ -469,7 +469,7 @@ final class ChatHost implements AutoCloseable {
   if(route.equals("/api/pair")&&request.method.equals("POST")){
    synchronized(this){long[] attempt=attempts.get(remote);long nowMs=System.currentTimeMillis();if(attempt==null||attempt[1]<nowMs){attempt=new long[]{0,nowMs+60000};attempts.put(remote,attempt);}if(++attempt[0]>pairAttempts)throw new MiniHttp.Failure(429,"Слишком много попыток. Подождите минуту");}
    JSONObject body=body(request);
-   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите Рядом на этом устройстве до протокола 6");
+   if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите BesideBox на этом устройстве до протокола 6");
    final String requestId;final String deviceName,finalDeviceId,finalTokenHash;
    synchronized(this){
     prunePairs();
