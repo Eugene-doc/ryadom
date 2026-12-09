@@ -390,3 +390,9 @@ body { background: var(--bg); color: var(--ink); }
   .command-panel { max-height: 76vh; }
   .command-foot span:last-child { display: none; }
 }
+/* Composer follows the surface tokens in both themes. */
+.composer { background: var(--surface); }
+.composer textarea { color: var(--ink); }
+.composer textarea::placeholder { color: var(--muted-soft); }
+.send-button { background: var(--blue); }
+.send-button:not(:disabled):hover { background: var(--blue-strong); }

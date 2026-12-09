@@ -14,23 +14,28 @@ namespace Ryadom {
   private readonly TextBox address=new TextBox();private readonly ListBox chats=new ListBox();private readonly Label status=new Label();private readonly Button search=new Button();
   private readonly string previousHostId,previousFingerprint;private FoundChat selected;
   public RolePicker(string previous) : this(previous,"",""){}
+  private static readonly Color Bg=Color.FromArgb(244,244,246),Surface=Color.FromArgb(255,255,255),Ink=Color.FromArgb(23,23,27),Muted=Color.FromArgb(97,99,109),Line=Color.FromArgb(222,222,228),Accent=Color.FromArgb(74,91,208),AccentDark=Color.FromArgb(53,70,184),Warning=Color.FromArgb(138,90,70);
   public RolePicker(string previous,string previousHostId,string previousFingerprint) {
    this.previousHostId=previousHostId??"";this.previousFingerprint=previousFingerprint??"";
-   Text="Рядом 0.8.3 · выбор главного устройства";ClientSize=new Size(525,550);MinimumSize=new Size(540,580);StartPosition=FormStartPosition.CenterScreen;BackColor=Color.FromArgb(245,248,242);Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
-   var title=new Label{Text="Кто сегодня главный?",Font=new Font("Segoe UI",23),ForeColor=Color.FromArgb(35,76,49),Bounds=new Rectangle(30,25,465,45)};Controls.Add(title);
-   Controls.Add(new Label{Text="Создайте чат на этом устройстве или выберите уже запущенный.\nПровод и Wi-Fi подходят: нужен один домашний роутер.",Bounds=new Rectangle(32,80,465,50),ForeColor=Color.FromArgb(100,121,91)});
-   var create=new Button{Text="Создать чат на этом компьютере",Bounds=new Rectangle(32,145,460,48),BackColor=Color.FromArgb(23,107,86),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};Controls.Add(create);
+   Text="Рядом 0.8.4 · выбор главного устройства";ClientSize=new Size(560,620);MinimumSize=new Size(576,660);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
+   var logoPanel=new Panel{Bounds=new Rectangle(40,30,44,44),BackColor=Accent};Controls.Add(logoPanel);
+   logoPanel.Controls.Add(new Label{Text="Р",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Surface,Font=new Font("Segoe UI Semibold",19),BackColor=Color.Transparent});
+   Controls.Add(new Label{Text="РЯДОМ · ЛОКАЛЬНЫЙ ЧАТ",Bounds=new Rectangle(102,28,300,18),Font=new Font("Segoe UI",8.5f,FontStyle.Bold),ForeColor=Muted,AutoSize=false});
+   var title=new Label{Text="Кто сегодня главный?",Font=new Font("Segoe UI Semibold",22),ForeColor=Ink,Bounds=new Rectangle(100,46,440,40),AutoSize=false};Controls.Add(title);
+   Controls.Add(new Label{Text="Создайте чат на этом устройстве или выберите уже запущенный.\nПровод и Wi-Fi подходят: нужен один домашний роутер.",Bounds=new Rectangle(40,112,480,48),ForeColor=Muted,Font=new Font("Segoe UI",10)});
+   var create=new Button{Text="Создать чат на этом компьютере",Bounds=new Rectangle(40,170,480,46),BackColor=Accent,ForeColor=Surface,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI Semibold",10.5f),Cursor=Cursors.Hand};create.FlatAppearance.BorderSize=0;create.FlatAppearance.MouseOverBackColor=AccentDark;create.FlatAppearance.MouseDownBackColor=AccentDark;Controls.Add(create);
    create.Click+=(s,e)=>{try{Networks=LanInterfaces.Read();Hosting=true;DialogResult=DialogResult.OK;}catch(Exception ex){status.Text="Не удалось определить сетевой адаптер: "+ex.Message;}};
-   Controls.Add(new Label{Text="ИЛИ ПОДКЛЮЧИТЬСЯ",Bounds=new Rectangle(32,215,310,25),Font=new Font("Segoe UI",9),ForeColor=Color.Gray});
-   search.Text="Найти в сети";search.Bounds=new Rectangle(357,207,135,34);Controls.Add(search);search.Click+=async(s,e)=>await Search();
-   chats.Bounds=new Rectangle(32,250,460,100);chats.BorderStyle=BorderStyle.FixedSingle;Controls.Add(chats);chats.SelectedIndexChanged+=(s,e)=>{selected=chats.SelectedItem as FoundChat;if(selected!=null){address.Text=selected.Address+":"+selected.Port;TargetHostId=selected.HostId;TargetFingerprint=selected.TlsFingerprint;}};
-   address.Bounds=new Rectangle(32,367,305,30);address.Text=previous;Controls.Add(address);var join=new Button{Text="Подключиться",Bounds=new Rectangle(348,364,144,36)};Controls.Add(join);join.Click+=(s,e)=>Join();address.TextChanged+=(s,e)=>{if(selected!=null&&address.Text!=selected.Address+":"+selected.Port){selected=null;TargetHostId="";TargetFingerprint="";}};
-   status.Bounds=new Rectangle(32,412,460,65);status.ForeColor=Color.FromArgb(130,102,78);Controls.Add(status);
+   Controls.Add(new Panel{Bounds=new Rectangle(40,238,480,1),BackColor=Line});
+   Controls.Add(new Label{Text="ИЛИ ПОДКЛЮЧИТЬСЯ",Bounds=new Rectangle(40,250,310,22),Font=new Font("Segoe UI",8.5f,FontStyle.Bold),ForeColor=Muted});
+   search.Text="Найти в сети";search.Bounds=new Rectangle(390,243,130,32);search.BackColor=Surface;search.ForeColor=Accent;search.FlatStyle=FlatStyle.Flat;search.FlatAppearance.BorderColor=Line;search.FlatAppearance.BorderSize=1;search.Cursor=Cursors.Hand;Controls.Add(search);search.Click+=async(s,e)=>await Search();
+   chats.Bounds=new Rectangle(40,282,480,96);chats.BorderStyle=BorderStyle.FixedSingle;chats.BackColor=Surface;chats.ForeColor=Ink;chats.Font=new Font("Segoe UI",9.5f);chats.IntegralHeight=false;Controls.Add(chats);chats.SelectedIndexChanged+=(s,e)=>{selected=chats.SelectedItem as FoundChat;if(selected!=null){address.Text=selected.Address+":"+selected.Port;TargetHostId=selected.HostId;TargetFingerprint=selected.TlsFingerprint;}};
+   address.Bounds=new Rectangle(40,394,310,36);address.Text=previous;address.BorderStyle=BorderStyle.FixedSingle;address.BackColor=Surface;address.ForeColor=Ink;address.Font=new Font("Segoe UI",10);Controls.Add(address);var join=new Button{Text="Подключиться",Bounds=new Rectangle(360,394,160,36),BackColor=Surface,ForeColor=Accent,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI Semibold",9.5f),Cursor=Cursors.Hand};join.FlatAppearance.BorderColor=Line;join.FlatAppearance.BorderSize=1;join.FlatAppearance.MouseOverBackColor=Color.FromArgb(237,239,252);Controls.Add(join);join.Click+=(s,e)=>Join();address.TextChanged+=(s,e)=>{if(selected!=null&&address.Text!=selected.Address+":"+selected.Port){selected=null;TargetHostId="";TargetFingerprint="";}};
+   status.Bounds=new Rectangle(40,442,480,58);status.ForeColor=Warning;status.Font=new Font("Segoe UI",9);status.AutoEllipsis=true;Controls.Add(status);
    if(LanInterfaces.IsLocal(HostOf(previous))){address.Text="";status.Text="Сохранённый адрес относится к этому компьютеру. Выберите другое главное устройство.";}
-   Controls.Add(new Label{Text="История принадлежит текущему чату.\nПри завершении главного она очищается у всех устройств.\nHapp может оставаться включённым.",Bounds=new Rectangle(32,478,465,65),ForeColor=Color.Gray,Font=new Font("Segoe UI",9)});
+   Controls.Add(new Label{Text="История принадлежит текущему чату.\nПри завершении главного она очищается у всех устройств.\nРядом может оставаться включённым.",Bounds=new Rectangle(40,512,480,68),ForeColor=Muted,Font=new Font("Segoe UI",8.7f)});
+   Controls.Add(new Label{Text="Локальная сеть · без облака",Bounds=new Rectangle(40,592,300,18),ForeColor=Muted,Font=new Font("Segoe UI",8.5f)});
    Shown+=async(s,e)=>await Search();AcceptButton=join;
-  }
-  private static string HostOf(string value){if(string.IsNullOrWhiteSpace(value))return "";string text=value.Trim();int colon=text.LastIndexOf(':');return colon>0?text.Substring(0,colon):text;}
+  }  private static string HostOf(string value){if(string.IsNullOrWhiteSpace(value))return "";string text=value.Trim();int colon=text.LastIndexOf(':');return colon>0?text.Substring(0,colon):text;}
   internal static RolePicker Restore() {
    try {
     string data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Ryadom");

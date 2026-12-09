@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.3';
+const VERSION = '0.8.4';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -1181,7 +1181,7 @@ function startClientProxy(){
    if (req.url === '/api/state' && reply.statusCode === 200) { const chunks = []; reply.on('data', b => chunks.push(b)); reply.on('end', () => { try { const data = JSON.parse(Buffer.concat(chunks)); data.server.localControls = false; data.server.direct = true; const body = JSON.stringify(data); delete responseHeaders['transfer-encoding']; responseHeaders['content-length'] = Buffer.byteLength(body); res.writeHead(200, responseHeaders); res.end(body); } catch { fail(502, 'Нет ответа от главного устройства'); } }); }
    else { res.writeHead(reply.statusCode, responseHeaders); reply.pipe(res); } res.on('close', () => reply.destroy());
   });
-  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if (req.url === '/' && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }); res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Рядом</title><body style="font:18px Segoe UI,sans-serif;padding:10%;background:#f5f6f3;color:#36533b"><h1>Главное устройство не отвечает</h1><p>Проверьте, запущен ли чат, адрес и домашнюю сеть.</p><p>Сменить главное устройство можно через значок Рядом рядом с часами.</p><a href="/">Повторить</a>'); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
+  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if (req.url === '/' && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }); res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Рядом</title><body style="font:18px Segoe UI,sans-serif;padding:10%;background:#f4f4f6;color:#17171b"><h1>Главное устройство не отвечает</h1><p>Проверьте, запущен ли чат, адрес и домашнюю сеть.</p><p>Сменить главное устройство можно через значок Рядом рядом с часами.</p><a href="/">Повторить</a>'); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
   req.on('aborted', () => upstream.destroy()); res.on('close', () => upstream.destroy()); req.pipe(upstream);
  });
  proxy.requestTimeout = 30 * 60 * 1000; proxy.listen(PORT, '127.0.0.1');

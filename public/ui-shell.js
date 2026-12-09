@@ -116,7 +116,7 @@
     const actual = resolvedTheme(mode);
     document.documentElement.dataset.theme = actual;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', actual === 'dark' ? '#0e1110' : '#f4f5f2');
+    if (meta) meta.setAttribute('content', actual === 'dark' ? '#111216' : '#f4f4f6');
     themeButtons.forEach((button) => {
       const active = button.dataset.themeChoice === mode;
       button.classList.toggle('active', active);
