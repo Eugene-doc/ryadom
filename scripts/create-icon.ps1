@@ -29,6 +29,10 @@ foreach($size in $sizes) {
   $g.FillPath($brush,$bg)
   $brush.Dispose();$bg.Dispose()
 
+  $red=New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(207,74,74),[Math]::Max(1.4,8*$s))
+  $red.LineJoin=[System.Drawing.Drawing2D.LineJoin]::Round
+  $edge=New-RoundedPath (4*$s) (4*$s) (120*$s) (120*$s) (26*$s)
+  $g.DrawPath($red,$edge);$edge.Dispose();$red.Dispose()
   $black=New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(32,33,42),[Math]::Max(1.2,5*$s))
   $black.StartCap=[System.Drawing.Drawing2D.LineCap]::Round
   $black.EndCap=[System.Drawing.Drawing2D.LineCap]::Round

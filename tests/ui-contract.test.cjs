@@ -81,3 +81,19 @@ test('logout-all returns to role picker instead of the join screen', () => {
  assert.match(window, /message == "chooseRole"/);
  assert.match(window, /chooseRole:function\(\)/);
 });
+test('icon border, download feedback and startup update check are present', () => {
+ const iconSvg = fs.readFileSync(path.join(root, 'public/icon.svg'), 'utf8');
+ assert.match(iconSvg, /#cf4a4a/i);
+ assert.match(html, /id="download-toast"/);
+ assert.match(html, /id="download-toast-fill"/);
+ assert.match(js, /showDownloadToast/);
+ assert.match(js, /fetchDownload/);
+ assert.match(js, /beginDirectDownload/);
+ const css = fs.readFileSync(path.join(root, 'public/chat.css'), 'utf8');
+ assert.match(css, /download-toast/);
+ assert.match(css, /@keyframes download-bob/);
+ const picker = fs.readFileSync(path.join(root, 'windows/RolePicker.cs'), 'utf8');
+ assert.match(picker, /Проверить обновления/);
+ assert.match(picker, /CheckUpdates/);
+ assert.match(picker, /UpdateChecker\.TryFind/);
+});

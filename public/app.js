@@ -10,6 +10,44 @@ const groupKeyCache=new Map(), groupMemberCache=new Map();
 const uuid=()=>{if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;return [...b].map((v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');};
 const sizeText=n=>n<1024?`${n} Б`:n<1024*1024?`${(n/1024).toFixed(0)} КБ`:`${(n/1024/1024).toFixed(n<10*1024*1024?1:0)} МБ`;
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
+let downloadToastTimer=null;
+function showDownloadToast(name,status='Скачиваем…',indeterminate=false){
+ const node=$('download-toast');if(!node)return;
+ node.hidden=false;node.classList.toggle('is-indeterminate',indeterminate);node.classList.remove('is-done','is-error');
+ $('download-toast-name').textContent=name||'Файл';
+ $('download-toast-status').textContent=status;
+ const fill=$('download-toast-fill');fill.style.width=indeterminate?'':'0%';
+ clearTimeout(downloadToastTimer);
+}
+function setDownloadProgress(percent,status='Скачиваем…'){
+ const node=$('download-toast');if(!node)return;node.hidden=false;node.classList.remove('is-indeterminate','is-done','is-error');
+ const value=Math.max(0,Math.min(100,Number(percent)||0));
+ $('download-toast-fill').style.width=value+'%';
+ $('download-toast-status').textContent=status;
+}
+function finishDownloadToast(message,error=false){
+ const node=$('download-toast');if(!node)return;node.hidden=false;node.classList.remove('is-indeterminate');node.classList.toggle('is-error',error);node.classList.toggle('is-done',!error);
+ $('download-toast-fill').style.width='100%';
+ $('download-toast-status').textContent=message;
+ clearTimeout(downloadToastTimer);downloadToastTimer=setTimeout(()=>{node.hidden=true;},3200);
+}
+function beginDirectDownload(name){showDownloadToast(name,'Скачивание началось',true);clearTimeout(downloadToastTimer);downloadToastTimer=setTimeout(()=>{const n=$('download-toast');if(n)n.hidden=true;},2600);}
+function saveBlob(blob,name){const a=el('a');a.href=URL.createObjectURL(blob);a.download=name||'file';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}
+async function fetchDownload(url,name,control){
+ showDownloadToast(name,'Скачиваем…');
+ control?.classList.add('downloading');control?.setAttribute('aria-busy','true');
+ try{
+  const response=await fetch(url,{headers:{'X-Ryadom':'1'},cache:'no-store'});
+  if(!response.ok)throw new Error(response.status===404?'Файл не найден':'Не удалось скачать файл');
+  const type=response.headers.get('Content-Type')||'application/octet-stream';
+  const total=Number(response.headers.get('Content-Length'))||0;
+  if(!response.body){const blob=await response.blob();saveBlob(blob,name);finishDownloadToast(`Сохранено · ${sizeText(blob.size)}`);return;}
+  const reader=response.body.getReader(),chunks=[];let received=0;
+  for(;;){const part=await reader.read();if(part.done)break;chunks.push(part.value);received+=part.value.length;if(total)setDownloadProgress(Math.min(99,Math.round(received/total*100)));}
+  const blob=new Blob(chunks,{type});saveBlob(blob,name);finishDownloadToast(`Сохранено · ${sizeText(blob.size)}`);
+ }catch(e){finishDownloadToast(e.message||'Не удалось скачать файл',true);}
+ finally{control?.classList.remove('downloading');control?.removeAttribute('aria-busy');}
+}
 async function api(route,method='GET',body){
  const r=await fetch(route,{method,headers:method==='GET'?{}:{'Content-Type':'application/json','X-Ryadom':'1'},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await r.json();if(!r.ok){const e=new Error(data.error||'Не удалось выполнить действие');e.status=r.status;throw e;}return data;
@@ -285,11 +323,11 @@ function renderMessage(m){
  const own=m.deviceId===me?.id;const row=el('article',`message-row ${own?'own':''}`);row.dataset.id=m.id;row.append(el('span','message-avatar',m.deviceName.slice(0,1).toUpperCase()));const content=el('div','message-content');content.append(el('div','message-author',own?'Вы':m.deviceName));const bubble=el('div','bubble');
  if(m.plain||m.text)bubble.append(el('p','message-text',m.plain??m.text));
  if(m.file){const f=m.file;
-  if(m.encrypted){const meta=m.fileMeta||{};const detail=el('div','file-details');const i=el('span','file-icon');i.append(icon('file'));detail.append(i);const info=el('div','file-info');info.append(el('div','file-name',meta.name||'Зашифрованный файл'),el('div','file-size',meta.size?`${sizeText(meta.size)} · E2E`:'E2E'));const download=el('button','file-download');download.type='button';download.title='Расшифровать и скачать';download.setAttribute('aria-label','Расшифровать и скачать файл');download.append(icon('download'));download.onclick=async()=>{download.disabled=true;try{const key=chatKeys.get(activeChatId);const blob=await decryptPrivateFile(m,key,chatMeta());const a=el('a');a.href=URL.createObjectURL(blob);a.download=meta.name||'file';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch(e){toast(e.message);}finally{download.disabled=false;}};detail.append(info,download);bubble.append(detail);
+  if(m.encrypted){const meta=m.fileMeta||{};const detail=el('div','file-details');const i=el('span','file-icon');i.append(icon('file'));detail.append(i);const info=el('div','file-info');info.append(el('div','file-name',meta.name||'Зашифрованный файл'),el('div','file-size',meta.size?`${sizeText(meta.size)} · E2E`:'E2E'));const download=el('button','file-download');download.type='button';download.title='Расшифровать и скачать';download.setAttribute('aria-label','Расшифровать и скачать файл');download.append(icon('download'));download.onclick=async()=>{download.disabled=true;download.classList.add('downloading');showDownloadToast(meta.name||'Файл','Расшифровываем…');try{const key=chatKeys.get(activeChatId);const blob=await decryptPrivateFile(m,key,chatMeta(),percent=>setDownloadProgress(percent,'Расшифровываем…'));saveBlob(blob,meta.name||'file');finishDownloadToast(`Сохранено · ${sizeText(blob.size)}`);}catch(e){finishDownloadToast(e.message,true);}finally{download.disabled=false;download.classList.remove('downloading');}};detail.append(info,download);bubble.append(detail);
   }else{const url=`/files/${f.id}`;
    if(f.mime.startsWith('image/')){const b=el('button','media-button');b.type='button';b.setAttribute('aria-label',`Открыть ${f.name}`);const img=el('img','media-preview');img.src=url;img.alt=f.name;img.loading='lazy';b.append(img);b.onclick=()=>{$('full-image').src=url;$('full-image').alt=f.name;$('full-image-download').href=`${url}?download`;$('full-image-download').download=f.name;$('image-dialog').showModal();};bubble.append(b);}
    if(f.mime.startsWith('video/')){const video=el('video','media-preview');video.controls=true;video.preload='metadata';video.playsInline=true;video.src=url;video.setAttribute('aria-label',f.name);bubble.append(video);}
-   const detail=el('div','file-details');if(f.mime==='application/octet-stream'){const i=el('span','file-icon');i.append(icon('file'));detail.append(i);}const info=el('div','file-info');info.append(el('div','file-name',f.name),el('div','file-size',`${sizeText(f.size)} · Оригинал`));const download=el('a','file-download');download.href=`${url}?download`;download.download=f.name;download.title='Скачать оригинал';download.setAttribute('aria-label',`Скачать ${f.name}`);download.append(icon('download'));detail.append(info,download);bubble.append(detail);
+   const detail=el('div','file-details');if(f.mime==='application/octet-stream'){const i=el('span','file-icon');i.append(icon('file'));detail.append(i);}const info=el('div','file-info');info.append(el('div','file-name',f.name),el('div','file-size',`${sizeText(f.size)} · Оригинал`));const download=el('a','file-download');download.href=`${url}?download`;download.download=f.name;download.title='Скачать оригинал';download.setAttribute('aria-label',`Скачать ${f.name}`);download.append(icon('download'));download.addEventListener('click',()=>beginDirectDownload(f.name));detail.append(info,download);bubble.append(detail);
   }
  }
  const footer=el('div','message-footer');if(m.plain||m.text){const c=el('button','message-copy');c.title='Скопировать текст';c.setAttribute('aria-label','Скопировать текст');c.append(icon('copy'));c.onclick=()=>copy(m.plain??m.text);footer.append(c);}if(own||me?.host){const d=el('button','message-delete');d.title='Удалить сообщение';d.setAttribute('aria-label','Удалить сообщение');d.append(icon('trash'));d.onclick=()=>openDeleteDialog(m);footer.append(d);}const time=el('time','',new Date(m.created).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}));time.dateTime=m.created;footer.append(time);if(own){const check=icon('check');check.setAttribute('aria-label','Сохранено на компьютере');footer.append(check);}bubble.append(footer);content.append(bubble);row.append(content);return row;
@@ -322,7 +360,7 @@ async function uploadPrivate(item,room){
  const data=await api(`/api/files/v2/${encodeURIComponent(init.uploadId)}/complete`,'POST',{});
  data.fileMeta=manifest;data.plain='';return data;
 }
-async function decryptPrivateFile(message,key,room){
+async function decryptPrivateFile(message,key,room,onProgress){
  const meta=message.fileMeta;if(!meta||!message.file)throw new Error('Нет зашифрованного файла');
  if(Number(message.e2eeVersion)>=2){
   if(!room||room.type!=='private')throw new Error('Нет личного чата');
@@ -339,7 +377,7 @@ async function decryptPrivateFile(message,key,room){
   return new Blob(parts,{type:meta.mime||'application/octet-stream'});
  }
  const response=await fetch(`/files/${encodeURIComponent(message.file.id)}`);if(!response.ok)throw new Error('Файл недоступен');
- const bytes=new Uint8Array(await response.arrayBuffer());const plain=await RyadomE2EE.decryptBytes(key,meta.iv,bytes);
+ const bytes=new Uint8Array(await response.arrayBuffer());const plain=await RyadomE2EE.decryptBytes(key,meta.iv,bytes);if(onProgress)onProgress(100);
  return new Blob([plain],{type:meta.mime||'application/octet-stream'});
 }
 function openDeleteDialog(message){
@@ -439,3 +477,6 @@ $('close-image').onclick=()=>$('image-dialog').close();$('image-dialog').addEven
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)sync();});
 window.addEventListener('online',()=>{if(me){connectEvents();sync();}});
 (async()=>{try{const connect=new URLSearchParams(location.search).get('connect')==='1';const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('t');if(token){history.replaceState(null,'',location.pathname);await api('/api/host-login','POST',{token});}else await nativeAuth();applyState(await api('/api/state'));connectEvents();await saveTrustRoster();if(connect)openSettings();}catch(e){showJoin();if(e.status!==401)$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи с главным компьютером.':e.message;}})();
+
+$('download-toast-close')?.addEventListener('click',()=>{clearTimeout(downloadToastTimer);const node=$('download-toast');if(node)node.hidden=true;});
+$('full-image-download')?.addEventListener('click',()=>beginDirectDownload('Изображение'));
