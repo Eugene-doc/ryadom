@@ -1,5 +1,16 @@
 # История изменений
 
+## 0.8.7 — 9 декабря 2026
+
+Физическое переименование установки. Android `versionCode 30`, Windows `0.8.7.0`.
+
+- Установщик ставит `Programs\BesideBox\BesideBox.exe` вместо `Programs\Ryadom\Ryadom.exe`.
+- Старая папка, ярлыки «Рядом» и старый автозапуск удаляются.
+- Автозапуск и AppUserModelID переведены на BesideBox.
+- AppId, данные и protocol 6 сохранены; папка данных остаётся `%LOCALAPPDATA%\Ryadom` для совместимости.
+- Node 59/59; Android 49/49.
+
+
 ## 0.8.6 — 9 декабря 2026
 
 Исправлен выход на всех устройствах. Android `versionCode 29`, Windows `0.8.6.0`.

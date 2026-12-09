@@ -46,7 +46,7 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(window, /window\.ryadom=/);
  assert.match(window, /deviceId:/);
  assert.match(window, /deviceToken:/);
- assert.match(launcher, /Ryadom\.Chat/);
+ assert.match(launcher, /BesideBox\.Chat/);
  assert.match(launcher, /SetCurrentProcessExplicitAppUserModelID/);
  assert.match(launcher, /new ChatWindow/);
  assert.match(launcher, /Создать ярлык/);

@@ -48,11 +48,11 @@ namespace Ryadom {
    try{Directory.CreateDirectory(Data);File.WriteAllText(NativeKeyFile,generated,new UTF8Encoding(false));}catch{}
    return generated;
   }
-  private static bool AutostartEnabled(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",false)){return key!=null&&key.GetValue("Ryadom")!=null;}}catch{return false;}}
+  private static bool AutostartEnabled(){try{using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run",false)){return key!=null&&(key.GetValue("BesideBox")!=null||key.GetValue("Ryadom")!=null);}}catch{return false;}}
   private static void SetAutostart(bool enabled){
    using(var key=Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")){
-    if(enabled)key.SetValue("Ryadom","\""+Application.ExecutablePath+"\" --autostart");
-    else key.DeleteValue("Ryadom",false);
+    if(enabled){key.SetValue("BesideBox","\""+Application.ExecutablePath+"\" --autostart");key.DeleteValue("Ryadom",false);}
+    else{key.DeleteValue("BesideBox",false);key.DeleteValue("Ryadom",false);}
    }
   }
   // One-time host login token for the browser; the permanent native key never reaches the command line or URL.
@@ -69,7 +69,7 @@ namespace Ryadom {
   }
   [DllImport("shell32.dll", CharSet=CharSet.Unicode)] private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
   [STAThread] private static void Main(string[] args) {
-   SetCurrentProcessExplicitAppUserModelID("Ryadom.Chat");
+   SetCurrentProcessExplicitAppUserModelID("BesideBox.Chat");
    WebView2Bootstrap.InstallResolver();
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Directory.CreateDirectory(Data);
    if(args.Length>0&&args[0]=="--install-firewall") {

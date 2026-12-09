@@ -17,7 +17,7 @@ namespace Ryadom {
   private static readonly Color Bg=Color.FromArgb(244,244,246),Surface=Color.FromArgb(255,255,255),Ink=Color.FromArgb(23,23,27),Muted=Color.FromArgb(97,99,109),Line=Color.FromArgb(222,222,228),Accent=Color.FromArgb(74,91,208),AccentDark=Color.FromArgb(53,70,184),Warning=Color.FromArgb(138,90,70);
   public RolePicker(string previous,string previousHostId,string previousFingerprint) {
    this.previousHostId=previousHostId??"";this.previousFingerprint=previousFingerprint??"";
-   Text="BesideBox 0.8.6 · выбор главного устройства";ClientSize=new Size(560,620);MinimumSize=new Size(576,660);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
+   Text="BesideBox 0.8.7 · выбор главного устройства";ClientSize=new Size(560,620);MinimumSize=new Size(576,660);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
    var logoPanel=new Panel{Bounds=new Rectangle(40,30,44,44),BackColor=Accent};Controls.Add(logoPanel);
    logoPanel.Controls.Add(new Label{Text="B",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Surface,Font=new Font("Segoe UI Semibold",19),BackColor=Color.Transparent});
    Controls.Add(new Label{Text="BESIDEBOX · ЛОКАЛЬНЫЙ ЧАТ",Bounds=new Rectangle(102,28,300,18),Font=new Font("Segoe UI",8.5f,FontStyle.Bold),ForeColor=Muted,AutoSize=false});

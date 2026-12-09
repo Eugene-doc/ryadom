@@ -1,9 +1,9 @@
 #define MyAppName "BesideBox"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.6"
+  #define MyAppVersion "0.8.7"
 #endif
 #ifndef MySource
-  #define MySource "..\dist\BesideBox-Windows-0.8.6.exe"
+  #define MySource "..\dist\BesideBox-Windows-0.8.7.exe"
 #endif
 #ifndef MyIcon
   #define MyIcon "..\.build\ryadom.ico"
@@ -31,20 +31,20 @@ MinVersion=10.0
 OutputDir={#MyOutputDir}
 OutputBaseFilename=BesideBox-Setup-{#MyAppVersion}
 SetupIconFile={#MyIcon}
-UninstallDisplayIcon={app}\Ryadom.exe
+UninstallDisplayIcon={app}\BesideBox.exe
 UninstallDisplayName={#MyAppName}
 VersionInfoVersion={#MyAppVersion}
-VersionInfoCompany=Ryadom
+VersionInfoCompany=BesideBox
 VersionInfoDescription=BesideBox — установщик
 VersionInfoProductName={#MyAppName}
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-UsePreviousAppDir=yes
+UsePreviousAppDir=no
 UsePreviousTasks=yes
 SetupLogging=yes
 CloseApplications=yes
-CloseApplicationsFilter=Ryadom.exe
+CloseApplicationsFilter=Ryadom.exe,BesideBox.exe
 RestartApplications=no
 ShowLanguageDialog=no
 DirExistsWarning=no
@@ -57,29 +57,35 @@ Name: "desktopicon"; Description: "Создать ярлык на рабочем
 Name: "autostart"; Description: "Запускать BesideBox при входе в Windows (в трее)"; GroupDescription: "Автозапуск:"; Flags: unchecked
 Name: "firewall"; Description: "Добавить правила брандмауэра Windows (один раз, потребуется подтверждение администратора)"; GroupDescription: "Сеть:"; Flags: checkedonce
 
+[InstallDelete]
+Type: filesandordirs; Name: "{localappdata}\Programs\Ryadom"
+Type: files; Name: "{group}\Рядом.lnk"
+Type: files; Name: "{group}\Удалить Рядом.lnk"
+Type: files; Name: "{autodesktop}\Рядом.lnk"
+
 [Files]
-Source: "{#MySource}"; DestDir: "{app}"; DestName: "Ryadom.exe"; Flags: ignoreversion
+Source: "{#MySource}"; DestDir: "{app}"; DestName: "BesideBox.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\BesideBox"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"
+Name: "{group}\BesideBox"; Filename: "{app}\BesideBox.exe"; WorkingDir: "{app}"
 Name: "{group}\Удалить BesideBox"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\BesideBox"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\BesideBox"; Filename: "{app}\BesideBox.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayVersion"; ValueData: "{#MyAppVersion}"
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "Publisher"; ValueData: "Ryadom"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "Publisher"; ValueData: "BesideBox"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "InstallLocation"; ValueData: "{app}"
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\Ryadom.exe"
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayIcon"; ValueData: "{app}\BesideBox.exe"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "UninstallString"; ValueData: """{uninstallexe}"""
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "QuietUninstallString"; ValueData: """{uninstallexe}"" /SILENT"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: dword; ValueName: "NoModify"; ValueData: "1"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: dword; ValueName: "NoRepair"; ValueData: "1"
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ryadom"; ValueData: """{app}\Ryadom.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "BesideBox"; ValueData: """{app}\BesideBox.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\Ryadom.exe"; Description: "Запустить BesideBox"; Flags: nowait postinstall skipifsilent
-Filename: "{app}\Ryadom.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\BesideBox.exe"; Description: "Запустить BesideBox"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\BesideBox.exe"; Flags: nowait; Check: WizardSilent
 
 [Code]
 function InitializeSetup(): Boolean;
@@ -102,14 +108,15 @@ var
 begin
   if CurStep = ssPostInstall then
   begin
-    RunValue := '"' + ExpandConstant('{app}') + '\Ryadom.exe" --autostart';
+    RunValue := '"' + ExpandConstant('{app}') + '\BesideBox.exe" --autostart';
     if WizardIsTaskSelected('autostart') then
-      RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom', RunValue)
+      RegWriteStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BesideBox', RunValue)
     else
       RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
     if (not WizardSilent) and WizardIsTaskSelected('firewall') then
     begin
-      if not ShellExec('runas', ExpandConstant('{app}\Ryadom.exe'), '--install-firewall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      if not ShellExec('runas', ExpandConstant('{app}\BesideBox.exe'), '--install-firewall', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then
         Log('Firewall helper was not started (UAC declined).')
       else if ResultCode <> 0 then
         Log('Firewall helper failed with code ' + IntToStr(ResultCode) + '.');
@@ -120,5 +127,8 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
+  begin
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Ryadom');
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'BesideBox');
+  end;
 end;
