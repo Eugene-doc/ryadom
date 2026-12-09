@@ -44,6 +44,9 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /shell\.css/);
  assert.match(html, /chat\.css/);
  assert.match(html, /settings\.css/);
+ assert.match(html, /<dialog id="settings-dialog" class="settings-dialog">/);
+ assert.doesNotMatch(html, /<dialog id="settings-dialog"[^>]*\sopen/);
+ assert.match(fs.readFileSync(path.join(root, 'public/settings.css'), 'utf8'), /dialog\.settings-dialog\s*\{[^}]*display:\s*none/);
  assert.match(html, /ui-shell\.js/);
  assert.match(html, /class="app app-shell"/);
  assert.match(html, /id="mobile-menu"/);
