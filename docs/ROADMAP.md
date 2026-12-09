@@ -381,7 +381,8 @@
 - [x] **Причина.** `showJoin()` каждый раз подставлял «Мой ноутбук/Android», а имя хранилось только в текущей базе главного.
 - [x] **Локальное имя.** `localStorage` + native-профиль Windows (`device-name`) + Android `SharedPreferences`; `rememberDeviceName`.
 - [x] **Подстановка.** `showJoin` берёт сохранённое имя; join/rename сохраняют; `applySavedDeviceName` применяет имя к текущей сессии/новому главному.
-- [x] **Проверки.** Node 61/61, Android 49/49; сохранение имени проверено после перезагрузки; Windows и Android собираются.\n- [x] **Релиз.** `BesideBox-Windows-0.8.9.exe`, `BesideBox-Setup-0.8.9.exe`, `BesideBox-Android-0.8.9.apk`; выпущен 9.12.2026.
+- [x] **Проверки.** Node 61/61, Android 49/49; сохранение имени проверено после перезагрузки; Windows и Android собираются.
+- [x] **Релиз.** [`v0.8.9`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.9): `BesideBox-Windows-0.8.9.exe`, `BesideBox-Setup-0.8.9.exe`, `BesideBox-Android-0.8.9.apk`; выпущен 9.12.2026.
 ### 3.23 0.8.8 — окантовка, загрузка и обновления
 
 - [x] **Значок.** Красная окантовка по краю варианта C в SVG, `.ico` 16–256 и Android vector.
