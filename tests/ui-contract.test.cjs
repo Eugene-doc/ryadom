@@ -97,3 +97,16 @@ test('icon border, download feedback and startup update check are present', () =
  assert.match(picker, /CheckUpdates/);
  assert.match(picker, /UpdateChecker\.TryFind/);
 });
+test('device name is persisted locally and exposed by native shells', () => {
+ assert.match(js, /DEVICE_NAME_KEY/);
+ assert.match(js, /localDeviceName/);
+ assert.match(js, /rememberDeviceName/);
+ assert.match(js, /applySavedDeviceName/);
+ assert.match(js, /localStorage\.setItem\(DEVICE_NAME_KEY/);
+ const window = fs.readFileSync(path.join(root, 'windows/ChatWindow.cs'), 'utf8');
+ assert.match(window, /saveDeviceName:function/);
+ assert.match(window, /deviceName:/);
+ const android = fs.readFileSync(path.join(root, 'android/src/local/ryadom/chat/MainActivity.java'), 'utf8');
+ assert.match(android, /deviceName\(\)/);
+ assert.match(android, /saveDeviceName/);
+});

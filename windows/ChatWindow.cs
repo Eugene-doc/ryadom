@@ -122,6 +122,7 @@ namespace Ryadom {
      if (message == "openDownloads") { OpenDownloads(); return; }
      if (message == "checkUpdates") { if (checkUpdates != null) { try { BeginInvoke(checkUpdates); } catch { } } return; }
      if (message == "chooseRole") { try { File.WriteAllText(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "choose-role"), "choose"); } catch { } return; }
+     if (message != null && message.StartsWith("deviceName:", StringComparison.Ordinal)) { try { string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "device-name"); string value = message.Substring(11).Trim(); if (value.Length > 40) value = value.Substring(0, 40); if (value.Length > 0) File.WriteAllText(path, value, new System.Text.UTF8Encoding(false)); } catch { } return; }
      if (message != null && message.StartsWith("theme:", StringComparison.Ordinal)) {
       bool dark = message.Substring(6) == "dark";
       try { BeginInvoke(new Action(() => WindowChrome.Apply(this, dark))); } catch { }
@@ -140,7 +141,7 @@ namespace Ryadom {
      do { path = Path.Combine(downloads, DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8) + "-" + name); } while (File.Exists(path) || File.Exists(path + ".crdownload"));
      b.ResultFilePath = path; b.Handled = true; lastDownload = path;
     };
-    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={chooseRole:function(){window.chrome.webview.postMessage('chooseRole');},appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');},setTheme:function(value){window.chrome.webview.postMessage('theme:'+value);}};").ContinueWith(task => {
+    core.AddScriptToExecuteOnDocumentCreatedAsync("window.ryadom={chooseRole:function(){window.chrome.webview.postMessage('chooseRole');},saveDeviceName:function(value){window.chrome.webview.postMessage('deviceName:'+value);},deviceName:'" + DeviceName().Replace("'","\\'") + "',appVersion:'" + VersionText().Replace("'", "\\'") + "',deviceId:'" + deviceId.Replace("'", "\\'") + "',deviceToken:'" + deviceToken.Replace("'", "\\'") + "',saveRoster:function(value){window.chrome.webview.postMessage('roster:'+value);},openDownloads:function(){window.chrome.webview.postMessage('openDownloads');},checkUpdates:function(){window.chrome.webview.postMessage('checkUpdates');},setTheme:function(value){window.chrome.webview.postMessage('theme:'+value);}};").ContinueWith(task => {
      if (task.IsFaulted) { Fail(task.Exception); return; }
      scriptsReady = true;
      if (string.IsNullOrEmpty(pendingUrl)) return;
@@ -157,7 +158,12 @@ namespace Ryadom {
    if (failure != null) { try { failure(e); } catch { } }
    else MessageBox.Show("Не удалось запустить WebView2: " + e.Message, "BesideBox", MessageBoxButtons.OK, MessageBoxIcon.Warning);
   }
-  private static string VersionText() {
+  private static string DeviceName() {
+   try {
+    string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "device-name");
+    return File.Exists(path) ? File.ReadAllText(path).Trim() : "";
+   } catch { return ""; }
+  }  private static string VersionText() {
    Version value = Assembly.GetExecutingAssembly().GetName().Version;
    return value.Major + "." + value.Minor + "." + value.Build;
   }

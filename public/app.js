@@ -9,6 +9,26 @@ const privateV2Keys=new Map();
 const groupKeyCache=new Map(), groupMemberCache=new Map();
 const uuid=()=>{if(crypto.randomUUID)return crypto.randomUUID();const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;return [...b].map((v,i)=>([4,6,8,10].includes(i)?'-':'')+v.toString(16).padStart(2,'0')).join('');};
 const sizeText=n=>n<1024?`${n} Б`:n<1024*1024?`${(n/1024).toFixed(0)} КБ`:`${(n/1024/1024).toFixed(n<10*1024*1024?1:0)} МБ`;
+const DEVICE_NAME_KEY='besidebox.device-name';
+const defaultDeviceName=()=>/Android/i.test(navigator.userAgent)?'Мой Android':/iPhone|iPad/i.test(navigator.userAgent)?'Мой iPhone':'Мой ноутбук';
+function localDeviceName(){
+ try{const saved=localStorage.getItem(DEVICE_NAME_KEY);if(saved&&saved.trim())return saved.trim();}catch{}
+ try{const bridge=window.ryadom;if(bridge&&typeof bridge.deviceName==='function'){const value=bridge.deviceName();if(value&&String(value).trim())return String(value).trim();}else if(bridge&&bridge.deviceName){return String(bridge.deviceName).trim();}}catch{}
+ return '';
+}
+function rememberDeviceName(value){
+ const name=String(value||'').trim().slice(0,40);if(!name)return;
+ try{localStorage.setItem(DEVICE_NAME_KEY,name);}catch{}
+ try{const bridge=window.ryadom;if(bridge&&typeof bridge.saveDeviceName==='function')bridge.saveDeviceName(name);}catch{}
+}
+let nameSync=null;
+async function applySavedDeviceName(){
+ if(nameSync||!me)return;
+ const saved=localDeviceName();if(!saved){rememberDeviceName(me.name);return;}
+ if(me.name===saved)return;
+ nameSync=(async()=>{try{await api('/api/device','PATCH',{name:saved});me.name=saved;renderDevices();}catch{}finally{nameSync=null;}})();
+ return nameSync;
+}
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500);}
 let downloadToastTimer=null;
 function showDownloadToast(name,status='Скачиваем…',indeterminate=false){
@@ -245,7 +265,7 @@ function openPrivateDialog(){
  }
  $('private-dialog').showModal();
 }
-function showJoin(){events?.close();events=null;me=null;chat=null;messages.clear();queue=[];pendingRequests=[];fingerprint='';storage=null;e2eeIdentity=null;e2eeSession='';e2eePromise=null;chats=[];activeChatId='legacy';chatKeys.clear();privateV2Keys.clear();safetyNumbers.clear();lastClearOperationId=null;lastClearNoticeOperation=null;$('header-clear-chat-button').hidden=true;$('join-pending').hidden=true;$('join-error').textContent='';$('app').hidden=true;$('join-screen').hidden=false;$('device-name').value=/Android/i.test(navigator.userAgent)?'Мой Android':/iPhone|iPad/i.test(navigator.userAgent)?'Мой iPhone':'Мой ноутбук';if($('settings-dialog').open)$('settings-dialog').close();}
+function showJoin(){events?.close();events=null;me=null;chat=null;messages.clear();queue=[];pendingRequests=[];fingerprint='';storage=null;e2eeIdentity=null;e2eeSession='';e2eePromise=null;chats=[];activeChatId='legacy';chatKeys.clear();privateV2Keys.clear();safetyNumbers.clear();lastClearOperationId=null;lastClearNoticeOperation=null;$('header-clear-chat-button').hidden=true;$('join-pending').hidden=true;$('join-error').textContent='';$('app').hidden=true;$('join-screen').hidden=false;const savedName=localDeviceName();$('device-name').value=savedName||defaultDeviceName();if($('settings-dialog').open)$('settings-dialog').close();}
 function showUpdate(){events?.close();events=null;me=null;$('app').hidden=true;$('join-screen').hidden=false;$('join-error').textContent='Версия главного устройства несовместима. Обновите BesideBox на всех устройствах.';}
 function applyState(data,generation=stateGeneration){
  if(generation!==stateGeneration)return;
@@ -446,7 +466,7 @@ $('message-input').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing
 $('message-input').onpaste=e=>{if(e.clipboardData.files.length){e.preventDefault();addFiles(e.clipboardData.files);}};
 $('attach-button').onclick=()=>$('file-input').click();$('file-input').onchange=()=>{addFiles($('file-input').files);$('file-input').value='';};
 let dragCount=0;document.addEventListener('dragenter',e=>{if(me&&e.dataTransfer.types.includes('Files')){e.preventDefault();dragCount++;$('drop-overlay').hidden=false;}});document.addEventListener('dragleave',()=>{if(--dragCount<=0){dragCount=0;$('drop-overlay').hidden=true;}});document.addEventListener('dragover',e=>{if(me&&e.dataTransfer.types.includes('Files'))e.preventDefault();});document.addEventListener('drop',e=>{if(!me)return;e.preventDefault();dragCount=0;$('drop-overlay').hidden=true;if(!sending)addFiles(e.dataTransfer.files);});
-$('join-form').onsubmit=async e=>{e.preventDefault();$('join-error').textContent='';$('join-pending').hidden=true;$('join-button').disabled=true;try{const identity=nativeIdentity()||{};const pending=await api('/api/pair','POST',{name:$('device-name').value.trim(),code:$('pair-code').value,protocol:6,...identity});if(pending&&pending.pending){$('join-pending').hidden=false;$('join-button').textContent='Ожидаем подтверждения…';const deadline=Date.now()+120000;let approved=false;while(Date.now()<deadline){await new Promise(r=>setTimeout(r,1000));const r=await fetch('/api/pair/status?requestId='+encodeURIComponent(pending.requestId));if(r.status===200){approved=true;break;}if(r.status===202)continue;let msg='Подключение не подтверждено';try{const d=await r.json();msg=d.error||msg;}catch{}throw new Error(msg);}if(!approved)throw new Error('Главное устройство не подтвердило подключение. Попробуйте снова.');}const data=await api('/api/state');applyState(data);connectEvents();await saveTrustRoster();$('pair-code').value='';}catch(e){$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи. Проверьте домашнюю сеть и главное устройство.':e.message;}finally{$('join-button').disabled=false;$('join-button').textContent='Подключиться';$('join-pending').hidden=true;}};
+$('join-form').onsubmit=async e=>{e.preventDefault();$('join-error').textContent='';$('join-pending').hidden=true;$('join-button').disabled=true;try{const identity=nativeIdentity()||{};const deviceName=$('device-name').value.trim();rememberDeviceName(deviceName);const pending=await api('/api/pair','POST',{name:deviceName,code:$('pair-code').value,protocol:6,...identity});if(pending&&pending.pending){$('join-pending').hidden=false;$('join-button').textContent='Ожидаем подтверждения…';const deadline=Date.now()+120000;let approved=false;while(Date.now()<deadline){await new Promise(r=>setTimeout(r,1000));const r=await fetch('/api/pair/status?requestId='+encodeURIComponent(pending.requestId));if(r.status===200){approved=true;break;}if(r.status===202)continue;let msg='Подключение не подтверждено';try{const d=await r.json();msg=d.error||msg;}catch{}throw new Error(msg);}if(!approved)throw new Error('Главное устройство не подтвердило подключение. Попробуйте снова.');}const data=await api('/api/state');applyState(data);connectEvents();await saveTrustRoster();$('pair-code').value='';}catch(e){$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи. Проверьте домашнюю сеть и главное устройство.':e.message;}finally{$('join-button').disabled=false;$('join-button').textContent='Подключиться';$('join-pending').hidden=true;}};
 $('pair-code').oninput=()=>{const s=$('pair-code').value.replace(/\D/g,'').slice(0,8);$('pair-code').value=s.length>4?`${s.slice(0,4)} ${s.slice(4)}`:s;};
 function setFilter(next){filter=next;$('tab-all').classList.toggle('active',next==='all');$('tab-media').classList.toggle('active',next==='media');$('tab-all').setAttribute('aria-pressed',next==='all');$('tab-media').setAttribute('aria-pressed',next==='media');renderMessages(true);}
 $('tab-all').onclick=()=>setFilter('all');$('all-room').onclick=()=>{setFilter('all');switchChat('legacy');};$('tab-media').onclick=()=>setFilter('media');
@@ -468,7 +488,7 @@ $('close-settings').onclick=()=>$('settings-dialog').close();$('settings-dialog'
 $('new-code').onclick=async()=>{try{pairing=await api('/api/host/pairing','POST',{enabled:true});renderPairing();toast('Новый код готов');}catch(e){toast(e.message);}};
 $('disable-pairing').onclick=async()=>{try{pairing=await api('/api/host/pairing','POST',{enabled:false});renderPairing();}catch(e){toast(e.message);}};
 $('copy-code').onclick=()=>copy(pairing.code);
-$('rename-form').onsubmit=async e=>{e.preventDefault();try{await api('/api/device','PATCH',{name:$('rename-input').value.trim()});await sync();toast('Имя сохранено');}catch(e){toast(e.message);}};
+$('rename-form').onsubmit=async e=>{e.preventDefault();try{const deviceName=$('rename-input').value.trim();await api('/api/device','PATCH',{name:deviceName});rememberDeviceName(deviceName);await sync();toast('Имя сохранено');}catch(e){toast(e.message);}};
 $('logout-button').onclick=async()=>{if(!confirm('Выйти из чата на этом устройстве? Для входа понадобится новый код.'))return;try{await api('/api/logout','POST',{});showJoin();}catch(e){toast(e.message);}};
 $('logout-all').onclick=async()=>{if(!confirm('Выйти на всех устройствах и вернуться к выбору главного? Текущий чат закроется, история будет очищена у всех. Продолжить?'))return;try{await api('/api/host/logout-all','POST',{});events?.close();$('settings-dialog').close();try{await api('/api/local/choose-role','POST',{});toast('Открываем выбор главного устройства…');}catch{if(window.ryadom&&typeof window.ryadom.chooseRole==='function'){window.ryadom.chooseRole();toast('Открываем выбор главного устройства…');}else showJoin();}}catch(e){toast(e.message);}};
 $('change-role-button').onclick=async()=>{if(!confirm('Вернуться к выбору главного устройства? Текущий чат закроется, история будет очищена у всех. Продолжить?'))return;try{await api('/api/local/choose-role','POST',{});events?.close();$('settings-dialog').close();toast('Открываем выбор главного устройства…');}catch(e){toast(e.message);}};
@@ -476,7 +496,7 @@ $('stop-button').onclick=async()=>{if(!confirm('Выключить чат? Др�
 $('close-image').onclick=()=>$('image-dialog').close();$('image-dialog').addEventListener('close',()=>{$('full-image').removeAttribute('src');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)sync();});
 window.addEventListener('online',()=>{if(me){connectEvents();sync();}});
-(async()=>{try{const connect=new URLSearchParams(location.search).get('connect')==='1';const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('t');if(token){history.replaceState(null,'',location.pathname);await api('/api/host-login','POST',{token});}else await nativeAuth();applyState(await api('/api/state'));connectEvents();await saveTrustRoster();if(connect)openSettings();}catch(e){showJoin();if(e.status!==401)$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи с главным компьютером.':e.message;}})();
+(async()=>{try{const connect=new URLSearchParams(location.search).get('connect')==='1';const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('t');if(token){history.replaceState(null,'',location.pathname);await api('/api/host-login','POST',{token});}else await nativeAuth();applyState(await api('/api/state'));connectEvents();await saveTrustRoster();await applySavedDeviceName();if(connect)openSettings();}catch(e){showJoin();if(e.status!==401)$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи с главным компьютером.':e.message;}})();
 
 $('download-toast-close')?.addEventListener('click',()=>{clearTimeout(downloadToastTimer);const node=$('download-toast');if(node)node.hidden=true;});
 $('full-image-download')?.addEventListener('click',()=>beginDirectDownload('Изображение'));
