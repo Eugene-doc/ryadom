@@ -1,9 +1,9 @@
-﻿#define MyAppName "Рядом"
+#define MyAppName "Рядом"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.0"
+  #define MyAppVersion "0.8.1"
 #endif
 #ifndef MySource
-  #define MySource "..\dist\Ryadom-Windows-0.8.0.exe"
+  #define MySource "..\dist\Ryadom-Windows-0.8.1.exe"
 #endif
 #ifndef MyIcon
   #define MyIcon "..\.build\ryadom.ico"

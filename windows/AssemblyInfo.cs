@@ -3,5 +3,5 @@ using System.Reflection;
 [assembly: AssemblyDescription("Личный миничат для ваших устройств в одной домашней сети")]
 [assembly: AssemblyCompany("Ryadom")]
 [assembly: AssemblyProduct("Рядом — личный чат")]
-[assembly: AssemblyVersion("0.8.0.0")]
-[assembly: AssemblyFileVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.8.1.0")]
+[assembly: AssemblyFileVersion("0.8.1.0")]
