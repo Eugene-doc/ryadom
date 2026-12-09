@@ -28,7 +28,7 @@ namespace Ryadom {
    text.AppendLine("Сторонний брандмауэр: "+(ThirdParty.Count>0?Names:"не обнаружен"));
    text.AppendLine("Профили брандмауэра Windows: "+(WindowsDetails.Length>0?WindowsDetails:"не прочитаны"));
    text.AppendLine("Брандмауэр Windows (для текущей сети): "+(WindowsEnabled?"включён":"выключен или не действует"));
-   text.AppendLine("Правила Рядом (входящие TCP "+FirewallAdvisor.ChatPort+" / UDP "+FirewallAdvisor.DiscoveryPort+"): "+(RulesOk?"оба корректны":"есть проблемы"));
+   text.AppendLine("Правила BesideBox (входящие TCP "+FirewallAdvisor.ChatPort+" / UDP "+FirewallAdvisor.DiscoveryPort+"): "+(RulesOk?"оба корректны":"есть проблемы"));
    foreach(var problem in Problems)text.AppendLine("  · "+problem);
    text.Append("Домашняя сеть: "+(PublicNetwork?"общедоступная (Public) — входящие могут блокироваться":"частная"));
    return text.ToString();
@@ -189,16 +189,16 @@ namespace Ryadom {
   }
   public static void Configure(string dataDir) {
    FirewallReport report;
-   try{report=Inspect();}catch(Exception e){MessageBox.Show("Не удалось проверить брандмауэр: "+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+   try{report=Inspect();}catch(Exception e){MessageBox.Show("Не удалось проверить брандмауэр: "+e.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
    if(report.PublicNetwork) {
     var answer=MessageBox.Show("Домашняя сеть сейчас считается «Общедоступной»."+Environment.NewLine+Environment.NewLine+
      "В этом профиле Windows и сторонние брандмауэры по умолчанию блокируют входящие подключения — именно поэтому ноутбук может не подключаться к этому компьютеру, хотя обратное подключение работает."+Environment.NewLine+Environment.NewLine+
      "Сделать сеть «Частной»? Потребуется подтверждение администратора.",
-     "Рядом · сеть и брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Question);
+     "BesideBox · сеть и брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Question);
     if(answer==DialogResult.Yes) {
      string privateError;
-     if(!MakePrivate(out privateError)){MessageBox.Show("Не удалось переключить сеть: "+privateError,"Рядом · сеть",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-     try{report=Inspect();}catch(Exception e){MessageBox.Show("Сеть изменена, но проверка не удалась: "+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+     if(!MakePrivate(out privateError)){MessageBox.Show("Не удалось переключить сеть: "+privateError,"BesideBox · сеть",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+     try{report=Inspect();}catch(Exception e){MessageBox.Show("Сеть изменена, но проверка не удалась: "+e.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
     }
    }
    if(report.ThirdParty.Count>0) {
@@ -208,29 +208,29 @@ namespace Ryadom {
      "• UDP "+DiscoveryPort+" — поиск устройства"+Environment.NewLine+Environment.NewLine+
      "Автоматически добавить правило в сторонний брандмауэр нельзя: у каждого продукта свой API и свой формат правил."+Environment.NewLine+
      "Правила брандмауэра Windows при этом могут не действовать.";
-    var answer=MessageBox.Show(text+Environment.NewLine+Environment.NewLine+"Открыть настройки брандмауэра?","Рядом · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Warning);
-    if(answer==DialogResult.Yes&&!OpenThirdParty(report))MessageBox.Show("Не удалось открыть настройки. Откройте брандмауэр вручную.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);
+    var answer=MessageBox.Show(text+Environment.NewLine+Environment.NewLine+"Открыть настройки брандмауэра?","BesideBox · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Warning);
+    if(answer==DialogResult.Yes&&!OpenThirdParty(report))MessageBox.Show("Не удалось открыть настройки. Откройте брандмауэр вручную.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information);
     return;
    }
    if(!report.WindowsEnabled) {
-    MessageBox.Show("Брандмауэр Windows для этой сети выключен — входящие подключения он не фильтрует. Если ноутбук всё равно не подключается, проверьте сторонний брандмауэр и роутер.","Рядом · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
+    MessageBox.Show("Брандмауэр Windows для этой сети выключен — входящие подключения он не фильтрует. Если ноутбук всё равно не подключается, проверьте сторонний брандмауэр и роутер.","BesideBox · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
     return;
    }
-   var rulesAnswer=MessageBox.Show("Брандмауэр Windows включён, а правила для Рядом отсутствуют или настроены неверно."+Environment.NewLine+Environment.NewLine+
+   var rulesAnswer=MessageBox.Show("Брандмауэр Windows включён, а правила для BesideBox отсутствуют или настроены неверно."+Environment.NewLine+Environment.NewLine+
     "Добавить входящие правила TCP "+ChatPort+" и UDP "+DiscoveryPort+" только для частной локальной сети? Потребуется подтверждение администратора.",
-    "Рядом · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Question);
+    "BesideBox · брандмауэр",MessageBoxButtons.YesNo,MessageBoxIcon.Question);
    if(rulesAnswer!=DialogResult.Yes)return;
    string installError2;
    if(InstallRules(Application.ExecutablePath,out installError2)) {
     string marker=Path.Combine(dataDir,"firewall-state.json");
     try{string exe=Application.ExecutablePath;File.WriteAllText(marker,exe+"|"+new FileInfo(exe).Length+"|"+File.GetLastWriteTimeUtc(exe).Ticks+"|added",new UTF8Encoding(false));}catch{}
-    MessageBox.Show("Правила добавлены. Перезапустите Рядом и проверьте подключение с ноутбука.","Рядом · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
-   } else MessageBox.Show("Не удалось добавить правила: "+installError2,"Рядом · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+    MessageBox.Show("Правила добавлены. Перезапустите BesideBox и проверьте подключение с ноутбука.","BesideBox · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Information);
+   } else MessageBox.Show("Не удалось добавить правила: "+installError2,"BesideBox · брандмауэр",MessageBoxButtons.OK,MessageBoxIcon.Warning);
   }
   public static void ShowReport(string dataDir) {
    FirewallReport report;
-   try{report=Inspect();}catch(Exception e){MessageBox.Show("Не удалось проверить брандмауэр: "+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-   var answer=MessageBox.Show(report.ToString()+Environment.NewLine+Environment.NewLine+"Открыть настройку входящих подключений?","Рядом · брандмауэр и сеть",MessageBoxButtons.YesNo,report.NeedsAttention?MessageBoxIcon.Warning:MessageBoxIcon.Information);
+   try{report=Inspect();}catch(Exception e){MessageBox.Show("Не удалось проверить брандмауэр: "+e.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+   var answer=MessageBox.Show(report.ToString()+Environment.NewLine+Environment.NewLine+"Открыть настройку входящих подключений?","BesideBox · брандмауэр и сеть",MessageBoxButtons.YesNo,report.NeedsAttention?MessageBoxIcon.Warning:MessageBoxIcon.Information);
    if(answer==DialogResult.Yes)Configure(dataDir);
   }
   // Rules are written by one elevated PowerShell session: temp rules are verified first, then old rules are replaced.

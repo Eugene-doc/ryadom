@@ -2,7 +2,7 @@
 const fs=require('node:fs');const path=require('node:path');const {execFileSync}=require('node:child_process');
 const root=path.resolve(__dirname,'..');process.chdir(root);
 const version=JSON.parse(fs.readFileSync('package.json','utf8')).version;
-const output=`dist/Ryadom-Windows-${version}.exe`;
+const output=`dist/BesideBox-Windows-${version}.exe`;
 fs.mkdirSync('dist',{recursive:true});fs.mkdirSync('.build',{recursive:true});
 const assets=Object.fromEntries(['index.html','style.css','tokens.css','base.css','shell.css','chat.css','settings.css','archive.js','app.js','e2ee.js','ui-shell.js','icon.svg'].map(name=>[name,path.join(root,'public',name)]));
 const config={main:path.join(root,'server.cjs'),output:path.join(root,'.build','RyadomHost.exe'),disableExperimentalSEAWarning:true,useCodeCache:false,execArgvExtension:'none',assets};

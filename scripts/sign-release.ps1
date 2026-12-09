@@ -26,10 +26,10 @@ if (-not (Test-Path -LiteralPath $SigningDir)) { New-Item -ItemType Directory -P
 
 $signTool = Find-Tool @('signtool') @((Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin\10.0.26100.0\x64\signtool.exe'))
 $sshKeygen = Find-Tool @('ssh-keygen') @((Join-Path $env:WINDIR 'System32\OpenSSH\ssh-keygen.exe'))
-$exeItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'Ryadom-Windows-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-if (-not $exeItem) { $exeItem = Get-Item -LiteralPath (Join-Path $DistDir 'Ryadom-Windows.exe') -ErrorAction SilentlyContinue }
+$exeItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'BesideBox-Windows-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $exeItem) { $exeItem = Get-Item -LiteralPath (Join-Path $DistDir 'BesideBox-Windows.exe') -ErrorAction SilentlyContinue }
 $exe = if ($exeItem) { $exeItem.FullName } else { '' }
-$setupItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'Ryadom-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$setupItem = Get-ChildItem -LiteralPath $DistDir -File -Filter 'BesideBox-Setup-*.exe' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $setupExe = if ($setupItem) { $setupItem.FullName } else { '' }
 $sumFile = Join-Path $DistDir 'SHA256SUMS.txt'
 $sumSig = "$sumFile.sig"
@@ -41,7 +41,7 @@ $sshKey = if ($env:RYADOM_SSH_SIGN_KEY) { $env:RYADOM_SSH_SIGN_KEY } else { Join
 Write-Step 'Подпись Windows (Authenticode)'
 $pfx = if ($env:RYADOM_SIGN_PFX) { $env:RYADOM_SIGN_PFX } else { Join-Path $SigningDir 'code-signing.pfx' }
 $pfxPassword = if ($env:RYADOM_SIGN_PFX_PASSWORD) { $env:RYADOM_SIGN_PFX_PASSWORD } elseif (Test-Path -LiteralPath (Join-Path $SigningDir 'code-signing.password')) { (Get-Content -LiteralPath (Join-Path $SigningDir 'code-signing.password') -Raw).Trim() } else { $null }
-if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { Write-Host 'Пропуск: Ryadom-Windows-<версия>.exe не найден.' }
+if (-not $exe -or -not (Test-Path -LiteralPath $exe)) { Write-Host 'Пропуск: BesideBox-Windows-<версия>.exe не найден.' }
 elseif (-not (Test-Path -LiteralPath $pfx)) { Write-Host "Пропуск: сертификат не найден ($pfx)." }
 elseif (-not $signTool) { Write-Host 'Пропуск: signtool.exe не найден (нужен Windows SDK).' }
 elseif (-not $pfxPassword) { Write-Host "Пропуск: нет пароля PFX (RYADOM_SIGN_PFX_PASSWORD или $SigningDir\code-signing.password)." }
@@ -49,14 +49,14 @@ elseif (-not $VerifyOnly) {
  $argsSign = @('sign','/fd','SHA256','/f',$pfx,'/p',$pfxPassword)
  $code = Invoke-Native $signTool ($argsSign + @('/tr','http://timestamp.digicert.com','/td','SHA256',$exe))
  if ($code -ne 0) { $code = Invoke-Native $signTool ($argsSign + @($exe)) }
- if ($code -ne 0) { throw 'signtool не смог подписать Ryadom-Windows-<версия>.exe' }
+ if ($code -ne 0) { throw 'signtool не смог подписать BesideBox-Windows-<версия>.exe' }
 }
 if (Test-Path -LiteralPath $exe) {
  $sig = Get-AuthenticodeSignature -LiteralPath $exe
  Write-Host ("Authenticode: Status={0}; Signer={1}" -f $sig.Status, $(if($sig.SignerCertificate){$sig.SignerCertificate.Subject}else{'-'}))
  if ($sig.Status -ne 'Valid') { Write-Host 'Внимание: сертификат самоподписанный/недоверенный — SmartScreen не доверяет. Для доверия нужен OV/EV-сертификат.' }
 }
-if (-not $setupExe -or -not (Test-Path -LiteralPath $setupExe)) { Write-Host 'Пропуск: Ryadom-Setup-<версия>.exe не найден.' }
+if (-not $setupExe -or -not (Test-Path -LiteralPath $setupExe)) { Write-Host 'Пропуск: BesideBox-Setup-<версия>.exe не найден.' }
 elseif (-not (Test-Path -LiteralPath $pfx)) { Write-Host "Пропуск: сертификат не найден ($pfx)." }
 elseif (-not $signTool) { Write-Host 'Пропуск: signtool.exe не найден (нужен Windows SDK).' }
 elseif (-not $pfxPassword) { Write-Host "Пропуск: нет пароля PFX (RYADOM_SIGN_PFX_PASSWORD или $SigningDir\code-signing.password)." }
@@ -64,7 +64,7 @@ elseif (-not $VerifyOnly) {
  $argsSign = @('sign','/fd','SHA256','/f',$pfx,'/p',$pfxPassword)
  $code = Invoke-Native $signTool ($argsSign + @('/tr','http://timestamp.digicert.com','/td','SHA256',$setupExe))
  if ($code -ne 0) { $code = Invoke-Native $signTool ($argsSign + @($setupExe)) }
- if ($code -ne 0) { throw 'signtool не смог подписать Ryadom-Setup-<версия>.exe' }
+ if ($code -ne 0) { throw 'signtool не смог подписать BesideBox-Setup-<версия>.exe' }
 }
 if (Test-Path -LiteralPath $setupExe) {
  $sig = Get-AuthenticodeSignature -LiteralPath $setupExe
@@ -73,7 +73,7 @@ if (Test-Path -LiteralPath $setupExe) {
 }
 
 if (Test-Path -LiteralPath $setupExe) {
- $setupVersion = [IO.Path]::GetFileNameWithoutExtension($setupExe) -replace '^Ryadom-Setup-',''
+ $setupVersion = [IO.Path]::GetFileNameWithoutExtension($setupExe) -replace '^BesideBox-Setup-',''
  $setupHash = (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash.ToLower()
  $manifest = [ordered]@{
   version = $setupVersion

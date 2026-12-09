@@ -80,17 +80,17 @@ namespace Ryadom {
    }
    if(args.Length>0&&args[0]=="--firewall-check") {
     string text;try{text=FirewallAdvisor.Inspect().ToString();}catch(Exception e){text="Не удалось проверить брандмауэр: "+e.Message;}text+=Environment.NewLine+"Приложение: "+Application.ExecutablePath;
-    if(args.Length>1)File.WriteAllText(args[1],text,new UTF8Encoding(false));else MessageBox.Show(text,"Рядом · брандмауэр и сеть");
+    if(args.Length>1)File.WriteAllText(args[1],text,new UTF8Encoding(false));else MessageBox.Show(text,"BesideBox · брандмауэр и сеть");
     return;
    }
    bool first=false;Mutex mutex=null;
-   try{mutex=new Mutex(true,SingleInstanceActivation.GetMutexName(),out first);}catch(UnauthorizedAccessException){if(SingleInstanceActivation.TrySignal(5000))return;MessageBox.Show("Не удалось открыть окно работающего Рядом. Попробуйте ещё раз.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}catch(IOException){if(SingleInstanceActivation.TrySignal(5000))return;MessageBox.Show("Не удалось открыть окно работающего Рядом. Попробуйте ещё раз.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
+   try{mutex=new Mutex(true,SingleInstanceActivation.GetMutexName(),out first);}catch(UnauthorizedAccessException){if(SingleInstanceActivation.TrySignal(5000))return;MessageBox.Show("Не удалось открыть окно работающего BesideBox. Попробуйте ещё раз.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}catch(IOException){if(SingleInstanceActivation.TrySignal(5000))return;MessageBox.Show("Не удалось открыть окно работающего BesideBox. Попробуйте ещё раз.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
    try {
     bool own=first;
     if(!own){
      if(SingleInstanceActivation.TrySignal(5000))return;
      try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}
-     if(!own){MessageBox.Show("Не удалось открыть окно работающего Рядом. Попробуйте ещё раз.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
+     if(!own){MessageBox.Show("Не удалось открыть окно работающего BesideBox. Попробуйте ещё раз.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
     }
     using(var dispatcher=new Control()) {
      dispatcher.CreateControl();
@@ -104,7 +104,7 @@ namespace Ryadom {
        catch(Exception e){try{File.AppendAllText(Path.Combine(Data,"autostart.log"),DateTime.Now+" "+e.Message+Environment.NewLine);}catch{}}
        return;
       }
-      do {chooseAgain=false;try{string lastId,lastFingerprint;ReadLastHost(out lastId,out lastFingerprint);using(var picker=new RolePicker(File.Exists(Path.Combine(Data,"last-target"))?File.ReadAllText(Path.Combine(Data,"last-target")):"",lastId,lastFingerprint)){router.SetPicker(picker);if(picker.ShowDialog()!=DialogResult.OK)return;router.ClearPicker(picker);using(var app=new ChatApplication(picker)){router.SetApplication(app);Application.Run(app);router.ClearApplication(app);}}}catch(Exception e){MessageBox.Show("Не удалось запустить Рядом.\n\n"+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Error);}}while(chooseAgain);
+      do {chooseAgain=false;try{string lastId,lastFingerprint;ReadLastHost(out lastId,out lastFingerprint);using(var picker=new RolePicker(File.Exists(Path.Combine(Data,"last-target"))?File.ReadAllText(Path.Combine(Data,"last-target")):"",lastId,lastFingerprint)){router.SetPicker(picker);if(picker.ShowDialog()!=DialogResult.OK)return;router.ClearPicker(picker);using(var app=new ChatApplication(picker)){router.SetApplication(app);Application.Run(app);router.ClearApplication(app);}}}catch(Exception e){MessageBox.Show("Не удалось запустить BesideBox.\n\n"+e.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Error);}}while(chooseAgain);
      }
     }
    }
@@ -115,11 +115,11 @@ namespace Ryadom {
    this.startHidden=startHidden;
    choice=picker;File.WriteAllText(Path.Combine(Data,"desktop-role"),choice.Hosting?"host":"client");if(!choice.Hosting){File.WriteAllText(Path.Combine(Data,"last-target"),choice.Target+":"+choice.TargetPort);WriteLastHost(choice.TargetHostId,choice.TargetFingerprint);}else{try{File.Delete(Path.Combine(Data,"last-target"));}catch{}WriteLastHost("","");}
    File.Delete(Path.Combine(Data,"choose-role"));
-   tray=new NotifyIcon{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=choice.Hosting?"Рядом · главное устройство":"Рядом · подключён к чату"};
+   tray=new NotifyIcon{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Text=choice.Hosting?"BesideBox · главное устройство":"BesideBox · подключён к чату"};
    var menu=new ContextMenuStrip();menu.Items.Add("Открыть чат",null,(s,e)=>RequestOpenChat());if(choice.Hosting){menu.Items.Add("Подключить устройство",null,(s,e)=>OpenChat(true));menu.Items.Add("Настроить брандмауэр",null,(s,e)=>FirewallAdvisor.Configure(Data));menu.Items.Add("Проверить брандмауэр и сеть",null,(s,e)=>FirewallAdvisor.ShowReport(Data));}
-   menu.Items.Add("Выбрать другое главное устройство",null,(s,e)=>{if(!choice.Hosting||MessageBox.Show("Остановить этот чат и выбрать главное устройство заново? История будет очищена у всех устройств.","Рядом",MessageBoxButtons.OKCancel)==DialogResult.OK)Stop(true);});
-   var autostartItem=new ToolStripMenuItem("Запускать при входе в Windows"){Checked=AutostartEnabled()};autostartItem.Click+=(s,e)=>{try{SetAutostart(!autostartItem.Checked);autostartItem.Checked=AutostartEnabled();}catch(Exception ex){MessageBox.Show("Не удалось изменить автозапуск: "+ex.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};menu.Items.Add(autostartItem);menu.Items.Add("Проверить обновления…",null,(s,e)=>CheckUpdates(true));
-   menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Создать ярлык на рабочем столе",null,(s,e)=>CreateShortcut());menu.Items.Add("Как закрепить на панели задач",null,(s,e)=>MessageBox.Show("Создайте ярлык и перетащите его на панель задач, либо закрепите открытое окно Рядом: правый клик по значку на панели задач → «Закрепить на панели задач».","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information));menu.Items.Add("Папка с данными",null,(s,e)=>Process.Start("explorer.exe",Data));menu.Items.Add("Выключить Рядом",null,(s,e)=>Stop(false));tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>RequestOpenChat();tray.Visible=true;
+   menu.Items.Add("Выбрать другое главное устройство",null,(s,e)=>{if(!choice.Hosting||MessageBox.Show("Остановить этот чат и выбрать главное устройство заново? История будет очищена у всех устройств.","BesideBox",MessageBoxButtons.OKCancel)==DialogResult.OK)Stop(true);});
+   var autostartItem=new ToolStripMenuItem("Запускать при входе в Windows"){Checked=AutostartEnabled()};autostartItem.Click+=(s,e)=>{try{SetAutostart(!autostartItem.Checked);autostartItem.Checked=AutostartEnabled();}catch(Exception ex){MessageBox.Show("Не удалось изменить автозапуск: "+ex.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);}};menu.Items.Add(autostartItem);menu.Items.Add("Проверить обновления…",null,(s,e)=>CheckUpdates(true));
+   menu.Items.Add(new ToolStripSeparator());menu.Items.Add("Создать ярлык на рабочем столе",null,(s,e)=>CreateShortcut());menu.Items.Add("Как закрепить на панели задач",null,(s,e)=>MessageBox.Show("Создайте ярлык и перетащите его на панель задач, либо закрепите открытое окно BesideBox: правый клик по значку на панели задач → «Закрепить на панели задач».","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information));menu.Items.Add("Папка с данными",null,(s,e)=>Process.Start("explorer.exe",Data));menu.Items.Add("Выключить BesideBox",null,(s,e)=>Stop(false));tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>RequestOpenChat();tray.Visible=true;
    string bin=Path.Combine(Data,"bin");Directory.CreateDirectory(bin);string digest;using(var reader=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("HostHash")))digest=reader.ReadToEnd().Trim();
    string executable=Path.Combine(bin,"RyadomHost-"+digest.Substring(0,12)+".exe");
    if(!File.Exists(executable)){string temp=executable+".tmp";using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("Host"))using(var output=File.Create(temp))input.CopyTo(output);File.Move(temp,executable);}
@@ -151,7 +151,7 @@ namespace Ryadom {
   private void Tick(object sender,EventArgs args) {
    if(stopping)return;if(File.Exists(Path.Combine(Data,"choose-role"))){File.Delete(Path.Combine(Data,"choose-role"));Stop(true);return;}
    if(ready){if(host.HasExited){Stop(false);return;}if(startHidden){startHidden=false;return;}if(!updateCheckStarted)CheckUpdates(false);if(choice.Hosting){try{RefreshHostNetworks(LanInterfaces.Read());}catch{}}return;}
-   tries++;try{var request=(HttpWebRequest)WebRequest.Create(BaseUrl+"api/local/status");request.Proxy=null;request.Timeout=300;request.Headers["X-Ryadom"]="1";request.Headers["X-Ryadom-Native"]=bridgeKey;using(var response=request.GetResponse()){}ready=true;timer.Interval=4000;if(!startHidden)OpenChat(false);}catch{if(tries>=35||host.HasExited){if(startHidden){try{File.AppendAllText(Path.Combine(Data,"autostart.log"),DateTime.Now+" не удалось запустить локальный сервер"+Environment.NewLine);}catch{}Stop(false);}else{MessageBox.Show("Не удалось запустить Рядом: порт 4280 занят или локальный доступ заблокирован. Повторите выбор главного устройства.","Рядом");Stop(true);}}}
+   tries++;try{var request=(HttpWebRequest)WebRequest.Create(BaseUrl+"api/local/status");request.Proxy=null;request.Timeout=300;request.Headers["X-Ryadom"]="1";request.Headers["X-Ryadom-Native"]=bridgeKey;using(var response=request.GetResponse()){}ready=true;timer.Interval=4000;if(!startHidden)OpenChat(false);}catch{if(tries>=35||host.HasExited){if(startHidden){try{File.AppendAllText(Path.Combine(Data,"autostart.log"),DateTime.Now+" не удалось запустить локальный сервер"+Environment.NewLine);}catch{}Stop(false);}else{MessageBox.Show("Не удалось запустить BesideBox: порт 4280 занят или локальный доступ заблокирован. Повторите выбор главного устройства.","BesideBox");Stop(true);}}}
   }
   internal bool RequestOpenChat(){
    if(stopping)return false;
@@ -168,7 +168,7 @@ namespace Ryadom {
     if(stopping)return;
     Action action=delegate{
      if(task.Result){if(UpdateChecker.Prompt(window,manual))Stop(false);}
-     else if(manual)MessageBox.Show("Установлена последняя версия Рядом.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Information);
+     else if(manual)MessageBox.Show("Установлена последняя версия BesideBox.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Information);
     };
     if(context!=null)context.Post(delegate{action();},null);else action();
    });
@@ -177,21 +177,21 @@ namespace Ryadom {
    bool hosting=File.Exists(Path.Combine(Data,"desktop-role"))&&File.ReadAllText(Path.Combine(Data,"desktop-role"))=="host";string url=BaseUrl+(connect?"?connect=1":"");
    if(hosting)try{url+="#t="+RequestHostToken();}catch(Exception e){try{File.AppendAllText(Path.Combine(Data,"network.log"),DateTime.Now+" host-token "+e.Message+Environment.NewLine);}catch{}}
    try{
-    if(window==null||window.IsDisposed){window=new ChatWindow(url,e=>{try{if(window!=null){window.CloseForExit();window.Dispose();}}catch{}window=null;OpenBrowser(url);MessageBox.Show("Не удалось запустить WebView2: "+e.Message+"\n\nОткрыт запасной вариант в браузере. Установите Microsoft Edge WebView2 Runtime.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);},Device.Id,Device.Token,()=>CheckUpdates(true));window.Show();}
+    if(window==null||window.IsDisposed){window=new ChatWindow(url,e=>{try{if(window!=null){window.CloseForExit();window.Dispose();}}catch{}window=null;OpenBrowser(url);MessageBox.Show("Не удалось запустить WebView2: "+e.Message+"\n\nОткрыт запасной вариант в браузере. Установите Microsoft Edge WebView2 Runtime.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);},Device.Id,Device.Token,()=>CheckUpdates(true));window.Show();}
     else if(connect){window.Navigate(url);}else{window.ShowAndActivate();}
    }catch(Exception e){
     OpenBrowser(url);
-    MessageBox.Show("Не удалось открыть собственное окно Рядом: "+e.Message+"\n\nОткрыт запасной вариант в браузере. Установите Microsoft Edge WebView2 Runtime для правильной иконки и панели задач.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+    MessageBox.Show("Не удалось открыть собственное окно BesideBox: "+e.Message+"\n\nОткрыт запасной вариант в браузере. Установите Microsoft Edge WebView2 Runtime для правильной иконки и панели задач.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);
    }
   }
   private static void OpenBrowser(string url){
    string edge=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),"Microsoft","Edge","Application","msedge.exe"),chrome=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Google","Chrome","Application","chrome.exe");string browser=File.Exists(edge)?edge:File.Exists(chrome)?chrome:null;
-   try{if(browser!=null)Process.Start(new ProcessStartInfo(browser,"--user-data-dir=\""+Path.Combine(Data,"browser")+"\" --no-proxy-server --disable-background-networking --no-first-run --app=\""+url+"\" --window-size=1180,820"){UseShellExecute=true});else Process.Start(url);}catch(Exception e){MessageBox.Show(e.Message,"Рядом");}
+   try{if(browser!=null)Process.Start(new ProcessStartInfo(browser,"--user-data-dir=\""+Path.Combine(Data,"browser")+"\" --no-proxy-server --disable-background-networking --no-first-run --app=\""+url+"\" --window-size=1180,820"){UseShellExecute=true});else Process.Start(url);}catch(Exception e){MessageBox.Show(e.Message,"BesideBox");}
   }
   private static void CreateShortcut(){
    string exe=Application.ExecutablePath;
-   string script="$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'Рядом.lnk'));$s.TargetPath='"+exe.Replace("'","''")+"';$s.WorkingDirectory='"+Path.GetDirectoryName(exe).Replace("'","''")+"';$s.IconLocation='"+exe.Replace("'","''")+",0';$s.Description='Рядом — личный чат';$s.Save()";
-   try{Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(script))){UseShellExecute=false,CreateNoWindow=true});MessageBox.Show("Ярлык «Рядом» создан на рабочем столе. Его можно закрепить на панели задач.","Рядом",MessageBoxButtons.OK,MessageBoxIcon.Information);}catch(Exception e){MessageBox.Show("Не удалось создать ярлык: "+e.Message,"Рядом",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+   string script="$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'BesideBox.lnk'));$s.TargetPath='"+exe.Replace("'","''")+"';$s.WorkingDirectory='"+Path.GetDirectoryName(exe).Replace("'","''")+"';$s.IconLocation='"+exe.Replace("'","''")+",0';$s.Description='BesideBox — личный чат';$s.Save()";
+   try{Process.Start(new ProcessStartInfo("powershell.exe","-NoProfile -ExecutionPolicy Bypass -EncodedCommand "+Convert.ToBase64String(Encoding.Unicode.GetBytes(script))){UseShellExecute=false,CreateNoWindow=true});MessageBox.Show("Ярлык «BesideBox» создан на рабочем столе. Его можно закрепить на панели задач.","BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Information);}catch(Exception e){MessageBox.Show("Не удалось создать ярлык: "+e.Message,"BesideBox",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
   }
   private void Stop(bool changeRole) {
    if(stopping)return;stopping=true;chooseAgain=changeRole;timer.Stop();

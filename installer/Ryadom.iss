@@ -1,9 +1,9 @@
-#define MyAppName "Рядом"
+﻿#define MyAppName "BesideBox"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.4"
+  #define MyAppVersion "0.8.5"
 #endif
 #ifndef MySource
-  #define MySource "..\dist\Ryadom-Windows-0.8.4.exe"
+  #define MySource "..\dist\BesideBox-Windows-0.8.5.exe"
 #endif
 #ifndef MyIcon
   #define MyIcon "..\.build\ryadom.ico"
@@ -17,11 +17,11 @@ AppId={{BE359F6F-2E49-44CA-96CA-A43D523B6464}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
-AppPublisher=Ryadom
+AppPublisher=BesideBox
 AppPublisherURL=https://github.com/Eugene-doc/ryadom
 AppSupportURL=https://github.com/Eugene-doc/ryadom
-DefaultDirName={localappdata}\Programs\Ryadom
-DefaultGroupName=Рядом
+DefaultDirName={localappdata}\Programs\BesideBox
+DefaultGroupName=BesideBox
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 PrivilegesRequired=lowest
@@ -29,13 +29,13 @@ ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
 OutputDir={#MyOutputDir}
-OutputBaseFilename=Ryadom-Setup-{#MyAppVersion}
+OutputBaseFilename=BesideBox-Setup-{#MyAppVersion}
 SetupIconFile={#MyIcon}
 UninstallDisplayIcon={app}\Ryadom.exe
 UninstallDisplayName={#MyAppName}
 VersionInfoVersion={#MyAppVersion}
 VersionInfoCompany=Ryadom
-VersionInfoDescription=Рядом — установщик
+VersionInfoDescription=BesideBox — установщик
 VersionInfoProductName={#MyAppName}
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -54,16 +54,16 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Ярлыки:"; Flags: checkedonce
-Name: "autostart"; Description: "Запускать Рядом при входе в Windows (в трее)"; GroupDescription: "Автозапуск:"; Flags: unchecked
+Name: "autostart"; Description: "Запускать BesideBox при входе в Windows (в трее)"; GroupDescription: "Автозапуск:"; Flags: unchecked
 Name: "firewall"; Description: "Добавить правила брандмауэра Windows (один раз, потребуется подтверждение администратора)"; GroupDescription: "Сеть:"; Flags: checkedonce
 
 [Files]
 Source: "{#MySource}"; DestDir: "{app}"; DestName: "Ryadom.exe"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Рядом"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"
-Name: "{group}\Удалить Рядом"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Рядом"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\BesideBox"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"
+Name: "{group}\Удалить BesideBox"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\BesideBox"; Filename: "{app}\Ryadom.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"; ValueType: string; ValueName: "DisplayName"; ValueData: "{#MyAppName}"; Flags: uninsdeletekey
@@ -78,7 +78,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Uninstall\Ryadom"
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Ryadom"; ValueData: """{app}\Ryadom.exe"" --autostart"; Tasks: autostart; Flags: uninsdeletevalue
 
 [Run]
-Filename: "{app}\Ryadom.exe"; Description: "Запустить Рядом"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Ryadom.exe"; Description: "Запустить BesideBox"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\Ryadom.exe"; Flags: nowait; Check: WizardSilent
 
 [Code]

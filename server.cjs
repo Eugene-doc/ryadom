@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.4';
+const VERSION = '0.8.5';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -390,14 +390,14 @@ function beginEphemeralSession() {
  const pending = clearEphemeralData();
  if (pending) {
   try { writeSessionMarker({ state: 'ENDING', sessionId: chatRow().sessionId || '', term: chatRow().term || 0, hostDeviceId: HOST_DEVICE_ID || host.id, created: now() }); } catch {}
-  throw new Error('Не удалось удалить остатки предыдущей истории. Закройте файлы Рядом и запустите снова.');
+  throw new Error('Не удалось удалить остатки предыдущей истории. Закройте файлы BesideBox и запустите снова.');
  }
  const chat = chatRow();
  const sessionId = crypto.randomBytes(16).toString('hex');
  const term = (chat.term || 0) + 1;
  db.prepare('UPDATE chats SET sessionId=?,term=?,hostDeviceId=? WHERE id=?').run(sessionId, term, HOST_DEVICE_ID || host.id, 'legacy');
  writeSessionMarker({ state: 'ACTIVE', sessionId, term, hostDeviceId: HOST_DEVICE_ID || host.id, created: now() });
- if (crashed) console.log('Предыдущая сессия Рядом завершилась аварийно; остатки истории очищены.');
+ if (crashed) console.log('Предыдущая сессия BesideBox завершилась аварийно; остатки истории очищены.');
  return { sessionId, term, hostDeviceId: HOST_DEVICE_ID || host.id };
 }
 function endEphemeralSession() {
@@ -501,7 +501,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (route === '/api/auth' && req.method === 'POST') {
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 6');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите BesideBox на этом устройстве до протокола 6');
    const deviceId = String(body.deviceId || '').toLowerCase();
    const token = String(body.deviceToken || '').toLowerCase();
    if (!/^d1-[0-9a-f]{32}$/.test(deviceId) || !/^[0-9a-f]{64}$/.test(token)) throw error(400, 'Некорректная идентичность устройства');
@@ -516,7 +516,7 @@ const server = http.createServer(async (req, res) => {
    attempts.set(ip, entry); if (++entry.count > PAIR_ATTEMPTS_PER_MIN) throw error(429, 'Слишком много попыток. Подождите минуту');
    prunePairs();
    const body = await json(req);
-   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите Рядом на этом устройстве до протокола 6');
+   if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите BesideBox на этом устройстве до протокола 6');
    if (pairingDisabled()) throw error(403, 'Код истёк. Создайте новый код на главном устройстве');
    if (!safeEqual(String(body.code || '').replace(/\s/g, ''), pairing.code)) throw error(403, 'Неверный код подключения');
    const name = cleanName(body.name).slice(0, 40); if (!body.name?.trim()) throw error(400, 'Укажите имя устройства');
@@ -1132,7 +1132,7 @@ if (process.env.RYADOM_PARENT_PID) {
  const parent = Number(process.env.RYADOM_PARENT_PID);
  if (Number.isSafeInteger(parent) && parent > 0) setInterval(() => { try { process.kill(parent, 0); } catch { shutdown(); } }, 3000).unref();
 }
-server.on('error', e => { if (e.code === 'EADDRINUSE') { console.log('Рядом уже запущен.'); openWindow(); db.close(); process.exit(0); } else { console.error(e); process.exit(1); } });
+server.on('error', e => { if (e.code === 'EADDRINUSE') { console.log('BesideBox уже запущен.'); openWindow(); db.close(); process.exit(0); } else { console.error(e); process.exit(1); } });
 let bridgeServer = null;
 if (NATIVE_KEY && process.env.RYADOM_BRIDGE_PORT) {
  bridgeServer = require('node:net').createServer(socket => {
@@ -1157,8 +1157,8 @@ server.listen(PORT, process.env.RYADOM_LAN_STATE ? '127.0.0.1' : '0.0.0.0', () =
   try { fs.rmSync(path.join(uploads, row.id), { force: true }); db.prepare('DELETE FROM files WHERE id=?').run(row.id); } catch {}
  }
  reconcileClearOperations();
- process.stdout.write('\x1b]0;Рядом — личный чат\x07');
- console.log(`\n  РЯДОМ · личный чат\n\n  Чат работает. Это окно можно свернуть.\n  Закрытие окна выключит чат для всех устройств.\n\n  Адреса для телефона:\n  ${lanAddresses().map(ip => `http://${ip}:${PORT}`).join('\n  ') || 'Подключитесь к Wi-Fi и перезапустите приложение.'}\n\n  Данные: ${DATA}\n`);
+ process.stdout.write('\x1b]0;BesideBox — личный чат\x07');
+ console.log(`\n  BESIDEBOX · личный чат\n\n  Чат работает. Это окно можно свернуть.\n  Закрытие окна выключит чат для всех устройств.\n\n  Адреса для телефона:\n  ${lanAddresses().map(ip => `http://${ip}:${PORT}`).join('\n  ') || 'Подключитесь к Wi-Fi и перезапустите приложение.'}\n\n  Данные: ${DATA}\n`);
  openWindow();
 });
 
@@ -1181,7 +1181,7 @@ function startClientProxy(){
    if (req.url === '/api/state' && reply.statusCode === 200) { const chunks = []; reply.on('data', b => chunks.push(b)); reply.on('end', () => { try { const data = JSON.parse(Buffer.concat(chunks)); data.server.localControls = false; data.server.direct = true; const body = JSON.stringify(data); delete responseHeaders['transfer-encoding']; responseHeaders['content-length'] = Buffer.byteLength(body); res.writeHead(200, responseHeaders); res.end(body); } catch { fail(502, 'Нет ответа от главного устройства'); } }); }
    else { res.writeHead(reply.statusCode, responseHeaders); reply.pipe(res); } res.on('close', () => reply.destroy());
   });
-  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if (req.url === '/' && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }); res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Рядом</title><body style="font:18px Segoe UI,sans-serif;padding:10%;background:#f4f4f6;color:#17171b"><h1>Главное устройство не отвечает</h1><p>Проверьте, запущен ли чат, адрес и домашнюю сеть.</p><p>Сменить главное устройство можно через значок Рядом рядом с часами.</p><a href="/">Повторить</a>'); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
+  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if (req.url === '/' && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }); res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BesideBox</title><body style="font:18px Segoe UI,sans-serif;padding:10%;background:#f4f4f6;color:#17171b"><h1>Главное устройство не отвечает</h1><p>Проверьте, запущен ли чат, адрес и домашнюю сеть.</p><p>Сменить главное устройство можно через значок BesideBox рядом с часами.</p><a href="/">Повторить</a>'); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
   req.on('aborted', () => upstream.destroy()); res.on('close', () => upstream.destroy()); req.pipe(upstream);
  });
  proxy.requestTimeout = 30 * 60 * 1000; proxy.listen(PORT, '127.0.0.1');

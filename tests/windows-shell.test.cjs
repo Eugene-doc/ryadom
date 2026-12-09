@@ -25,7 +25,7 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(launcher, /SingleInstanceActivation/);
  assert.match(launcher, /ActivationRouter/);
  assert.match(launcher, /RequestOpenChat/);
- assert.doesNotMatch(launcher, /Рядом уже запущен/);
+ assert.doesNotMatch(launcher, /Рядом/);
  assert.match(window, /ShowAndActivate/);
  assert.match(build, /SingleInstanceActivation\.cs/);
  assert.match(build, /LoopbackActivation\.cs/);
@@ -36,7 +36,7 @@ test('Windows shell uses WebView2 identity and embedded SDK', () => {
  assert.match(launcher, /RYADOM_DEVICE_TOKEN/);
  assert.match(build, /DeviceIdentity\.cs/);
  assert.match(window, /SetLoaderDllFolderPath/);
- assert.match(window, /Downloads.*Рядом|Рядом.*Downloads/s);
+ assert.match(window, /Downloads.*BesideBox|BesideBox.*Downloads/s);
  assert.match(window, /Guid\.NewGuid/);
  assert.match(window, /UserDataFolder/);
  assert.match(window, /scriptsReady/);

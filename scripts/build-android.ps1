@@ -15,7 +15,7 @@ if ($SignDir -match 'OneDrive|Dropbox|Google Drive|iCloud') { Write-Warning "–ö–
 if (-not (Test-Path -LiteralPath $SignDir)) { New-Item -ItemType Directory -Path $SignDir -Force | Out-Null }
 $DistDir = Join-Path $ProjectRoot 'dist'
 $Version = (Get-Content -LiteralPath (Join-Path $ProjectRoot 'package.json') -Raw | ConvertFrom-Json).version
-$Apk = Join-Path $DistDir "Ryadom-Android-$Version.apk"
+$Apk = Join-Path $DistDir "BesideBox-Android-$Version.apk"
 foreach ($leaf in @('classes','gen','dex','src','res','assets')) {
  $Target = [IO.Path]::GetFullPath((Join-Path $BuildRoot $leaf))
  if (-not $Target.StartsWith([IO.Path]::GetFullPath($BuildRoot) + [IO.Path]::DirectorySeparatorChar)) { throw 'Invalid build cleanup path' }

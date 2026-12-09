@@ -143,7 +143,7 @@ namespace Ryadom {
      try{ssl.AuthenticateAsClient(host,null,Protocols,false);}
      catch(AuthenticationException){
       if(mismatch)throw new PinMismatchException(pinKey,failure);
-      throw new IOException(failure??"Главное устройство не поддерживает защищённое соединение. Обновите приложение Рядом на главном устройстве.");
+      throw new IOException(failure??"Главное устройство не поддерживает защищённое соединение. Обновите приложение BesideBox на главном устройстве.");
      }
      byte[] request=Encoding.ASCII.GetBytes("GET /api/health HTTP/1.1\r\nHost: "+host+":"+port+"\r\nConnection: close\r\n\r\n");
      ssl.Write(request,0,request.Length);ssl.Flush();
@@ -151,7 +151,7 @@ namespace Ryadom {
      while(total<buffer.Length&&(read=ssl.Read(buffer,total,buffer.Length-total))>0)total+=read;
      string text=Encoding.UTF8.GetString(buffer,0,total);
      if(!text.StartsWith("HTTP/1.1 200")&&!text.StartsWith("HTTP/1.0 200"))throw new IOException("Главное устройство не ответило по защищённому каналу.");
-     if(!text.Contains("\"app\":\"ryadom\""))throw new IOException("По адресу отвечает не Рядом.");
+     if(!text.Contains("\"app\":\"ryadom\""))throw new IOException("По адресу отвечает не BesideBox.");
      fingerprint=seen;
      firstUse=firstSeen;
      return text;

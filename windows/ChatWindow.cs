@@ -46,7 +46,7 @@ namespace Ryadom {
  internal sealed class ChatWindow : Form {
   private WebView2 view;
   private readonly Label version = new Label();
-  private readonly string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Рядом");
+  private readonly string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "BesideBox");
   private readonly Action<Exception> failure;
   private readonly Action checkUpdates;
   private readonly string deviceId, deviceToken;
@@ -69,20 +69,20 @@ namespace Ryadom {
    this.deviceToken = deviceToken ?? "";
    WebView2Bootstrap.Prepare();
    try { if (string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString())) throw new InvalidOperationException("WebView2 Runtime не установлен"); }
-   catch (Exception e) { throw new InvalidOperationException("Для окна Рядом нужен Microsoft Edge WebView2 Runtime. Установите его и повторите запуск.", e); }
+   catch (Exception e) { throw new InvalidOperationException("Для окна BesideBox нужен Microsoft Edge WebView2 Runtime. Установите его и повторите запуск.", e); }
    view = new WebView2();
    string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ryadom", "webview2-data");
    Directory.CreateDirectory(profile);
    view.CreationProperties = new CoreWebView2CreationProperties { UserDataFolder = profile };
    pendingUrl = url;
-   Text = "Рядом";
+   Text = "BesideBox";
    Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
    HandleCreated += (s, e) => WindowChrome.Apply(this, false);
    BackColor = Color.FromArgb(245, 246, 243);
    ClientSize = new Size(1180, 820);
    MinimumSize = new Size(720, 520);
    Panel toolbar = new Panel { Dock = DockStyle.Top, Height = 42, BackColor = Color.FromArgb(241, 243, 239) };
-   version.AutoSize = true; version.Text = "Рядом " + VersionText();
+   version.AutoSize = true; version.Text = "BesideBox " + VersionText();
    version.Location = new Point(14, 13); version.ForeColor = Color.FromArgb(90, 110, 94);
    toolbar.Controls.Add(version);
    view.Dock = DockStyle.Fill;
@@ -154,7 +154,7 @@ namespace Ryadom {
    if (failed) return; failed = true;
    try { Hide(); } catch { }
    if (failure != null) { try { failure(e); } catch { } }
-   else MessageBox.Show("Не удалось запустить WebView2: " + e.Message, "Рядом", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+   else MessageBox.Show("Не удалось запустить WebView2: " + e.Message, "BesideBox", MessageBoxButtons.OK, MessageBoxIcon.Warning);
   }
   private static string VersionText() {
    Version value = Assembly.GetExecutingAssembly().GetName().Version;
@@ -166,7 +166,7 @@ namespace Ryadom {
    try {
     if (!string.IsNullOrEmpty(lastDownload) && File.Exists(lastDownload)) System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + lastDownload + "\"");
     else System.Diagnostics.Process.Start("explorer.exe", "\"" + downloads + "\"");
-   } catch (Exception e) { MessageBox.Show("Не удалось открыть папку загрузок: " + e.Message, "Рядом", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+   } catch (Exception e) { MessageBox.Show("Не удалось открыть папку загрузок: " + e.Message, "BesideBox", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
   }
  }
 }

@@ -1,12 +1,12 @@
-# Рядом 0.8.4
+# BesideBox 0.8.5
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.4/Ryadom-Windows-0.8.4.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.4/Ryadom-Setup-0.8.4.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.4/Ryadom-Android-0.8.4.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.4)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.5/BesideBox-Windows-0.8.5.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.5/BesideBox-Setup-0.8.5.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.5/BesideBox-Android-0.8.5.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.5)**
 
-Portable: `Ryadom-Windows-0.8.4.exe` · установщик: `Ryadom-Setup-0.8.4.exe` · Android: `Ryadom-Android-0.8.4.apk`.
+Portable: `BesideBox-Windows-0.8.5.exe` · установщик: `BesideBox-Setup-0.8.5.exe` · Android: `BesideBox-Android-0.8.5.apk`.
 
-**[Что нового в 0.8.4](docs/releases/0.8.4.md)** — нейтральная палитра и новый выбор главного.
+**[Что нового в 0.8.5](docs/releases/0.8.5.md)** — BesideBox и новый значок.
 
 ## Возможности
 
@@ -14,7 +14,7 @@ Portable: `Ryadom-Windows-0.8.4.exe` · установщик: `Ryadom-Setup-0.8.
 - **Wi-Fi и кабель** — устройства общаются в одной локальной подсети роутера.
 - **Любое главное устройство** — создайте чат на Windows-ПК или Android-телефоне; выбор можно изменить.
 - **Подключение по коду** — поиск устройств в сети или ввод адреса вручную.
-- **Работа с Happ** — прямое соединение через домашнюю сеть; при блокировке со стороны VPN понадобится исключение для Рядом.
+- **Работа с Happ** — прямое соединение через домашнюю сеть; при блокировке со стороны VPN понадобится исключение для BesideBox.
 - **Брандмауэр** — приложение проверяет входящие подключения и подсказывает, что разрешить, если их блокирует брандмауэр Windows или сторонний продукт.
 - **Защищённый канал** — соединение между приложениями шифруется TLS; отпечаток главного закрепляется при первом подключении после явного подтверждения. Браузерный доступ с других устройств отключён.
 - **Управление историей** — удаление отдельных сообщений; история текущего чата живёт до завершения главного и очищается у всех при его выходе.
@@ -48,7 +48,7 @@ Portable: `Ryadom-Windows-0.8.4.exe` · установщик: `Ryadom-Setup-0.8.
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.8.4.md](docs/releases/0.8.4.md) | Примечания к текущему выпуску 0.8.4. |
+| [docs/releases/0.8.5.md](docs/releases/0.8.5.md) | Примечания к текущему выпуску 0.8.5. |
 | [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |

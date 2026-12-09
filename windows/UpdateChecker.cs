@@ -52,7 +52,7 @@ namespace Ryadom {
   internal static string Download(UpdateInfo info) {
    Directory.CreateDirectory(Updates);
    string name = Path.GetFileName(new Uri(info.Url).AbsolutePath);
-   if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) name = "Ryadom-Setup-" + info.Version + ".exe";
+   if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) name = "BesideBox-Setup-" + info.Version + ".exe";
    string path = Path.Combine(Updates, name);
    string temp = path + ".part";
    try {
@@ -91,12 +91,12 @@ namespace Ryadom {
   internal static bool Prompt(IWin32Window owner, bool manual) {
    UpdateInfo info;
    bool found = TryFind(out info);
-   if (!found) { if (manual) MessageBox.Show(owner, "Установлена последняя версия Рядом.", "Обновления", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
+   if (!found) { if (manual) MessageBox.Show(owner, "Установлена последняя версия BesideBox.", "Обновления", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
    if (!IsInstalled()) {
-    if (MessageBox.Show(owner, "Доступна версия " + info.Version + ", но Рядом запущен в portable-режиме.\n\nОткрыть страницу загрузки установщика?", "Обновление", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) Process.Start(info.Url);
+    if (MessageBox.Show(owner, "Доступна версия " + info.Version + ", но BesideBox запущен в portable-режиме.\n\nОткрыть страницу загрузки установщика?", "Обновление", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) Process.Start(info.Url);
     return false;
    }
-   string message = "Доступна версия " + info.Version + ".\n\nСейчас установлена " + CurrentVersion.ToString(3) + ". Приложение будет закрыто, обновление установится и Рядом запустится снова.\n\nПродолжить?";
+   string message = "Доступна версия " + info.Version + ".\n\nСейчас установлена " + CurrentVersion.ToString(3) + ". Приложение будет закрыто, обновление установится и BesideBox запустится снова.\n\nПродолжить?";
    if (MessageBox.Show(owner, message, "Доступно обновление", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
    try {
     Cursor.Current = Cursors.WaitCursor;

@@ -60,7 +60,7 @@ import java.util.concurrent.TimeUnit;
 /** Native LAN-only shell. No JavaScript bridge, analytics, cloud services or storage permissions. */
 public final class MainActivity extends Activity {
  private static final int PICK_FILE=41, SAVE_FILE=42;
- private static final int BG=0xfffafbf8, INK=0xff354b37, MUTED=0xff8b9c81, GREEN=0xff176b56;
+ private static final int BG=0xfff5f5f7, INK=0xff20212a, MUTED=0xff656775, GREEN=0xff5463e8;
  private LinearLayout root;
  private WebView web;
  private EditText serverInput;
@@ -96,9 +96,9 @@ public final class MainActivity extends Activity {
    String[] parts=value.split("\t",3);if(parts.length==3)rows.add(parts);
   }
   Collections.sort(rows,(a,b)->Long.compare(Long.parseLong(b[0]),Long.parseLong(a[0])));
-  if(rows.isEmpty()){new AlertDialog.Builder(this).setTitle("Загрузки Рядом").setMessage("Здесь появятся файлы, сохранённые из чата через Рядом.").setPositiveButton("Понятно",null).show();return;}
+  if(rows.isEmpty()){new AlertDialog.Builder(this).setTitle("Загрузки BesideBox").setMessage("Здесь появятся файлы, сохранённые из чата через BesideBox.").setPositiveButton("Понятно",null).show();return;}
   String[] labels=new String[rows.size()];for(int i=0;i<rows.size();i++)labels[i]=rows.get(i)[1];
-  new AlertDialog.Builder(this).setTitle("Сохранённые файлы Рядом").setItems(labels,(dialog,index)->{
+  new AlertDialog.Builder(this).setTitle("Сохранённые файлы BesideBox").setItems(labels,(dialog,index)->{
    String[] row=rows.get(index);
    try{Uri uri=Uri.parse(row[2]);Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,getContentResolver().getType(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(view);}
    catch(Exception e){Toast.makeText(this,"Не удалось открыть файл. Он мог быть перемещён.",Toast.LENGTH_LONG).show();}
@@ -132,18 +132,18 @@ public final class MainActivity extends Activity {
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);root.addView(scroll,params(-1,-1));
   LinearLayout outer=new LinearLayout(this);outer.setOrientation(LinearLayout.VERTICAL);outer.setGravity(Gravity.CENTER);outer.setPadding(dp(28),dp(30),dp(28),dp(30));scroll.addView(outer,new ScrollView.LayoutParams(-1,-1));
   LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setPadding(dp(27),dp(32),dp(27),dp(28));card.setBackground(box(Color.WHITE,22));outer.addView(card,params(-1,-2));
-  TextView logo=text("р.",31,Color.WHITE);logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);logo.setGravity(Gravity.CENTER);logo.setBackground(box(GREEN,16));card.addView(logo,params(dp(56),dp(56)));space(card,32);
+  TextView logo=text("b.",31,Color.WHITE);logo.setTypeface(Typeface.DEFAULT,Typeface.BOLD);logo.setGravity(Gravity.CENTER);logo.setBackground(box(GREEN,16));card.addView(logo,params(dp(56),dp(56)));space(card,32);
   TextView eyebrow=text("ЛИЧНЫЙ ЧАТ В ВАШЕЙ СЕТИ",10,MUTED);eyebrow.setLetterSpacing(.11f);card.addView(eyebrow);space(card,12);
   TextView title=text("Кто сегодня главный?",27,INK);title.setLetterSpacing(-.035f);card.addView(title);space(card,12);
   card.addView(text("Создайте чат на телефоне или подключитесь к другому устройству. Провод и Wi-Fi работают в одной домашней сети.",13,MUTED));space(card,20);
   Button hostButton=new Button(this);hostButton.setText(HostService.active!=null?"Открыть чат на этом телефоне":"Создать чат на этом телефоне");hostButton.setAllCaps(false);hostButton.setTextSize(13);hostButton.setTextColor(Color.WHITE);hostButton.setBackground(box(GREEN,10));card.addView(hostButton,params(-1,dp(50)));hostButton.setOnClickListener(v->startHosting());space(card,18);
   Button findButton=new Button(this);findButton.setText("Найти главное устройство в сети");findButton.setAllCaps(false);findButton.setTextSize(12);findButton.setTextColor(GREEN);card.addView(findButton,params(-1,dp(46)));findButton.setOnClickListener(v->findChats(findButton));space(card,14);
   card.addView(text("Или введите его домашний адрес",12,INK));space(card,9);
-  serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(15);serverInput.setTextColor(INK);serverInput.setHintTextColor(0xffb0bda7);serverInput.setHint("192.168.1.10:4280");serverInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);serverInput.setPadding(dp(13),dp(8),dp(13),dp(8));serverInput.setBackground(box(0xfff2f6ed,9));serverInput.setText(prefs.getString("server",""));card.addView(serverInput,params(-1,dp(52)));space(card,10);
+  serverInput=new EditText(this);serverInput.setSingleLine(true);serverInput.setTextSize(15);serverInput.setTextColor(INK);serverInput.setHintTextColor(0xff80828c);serverInput.setHint("192.168.1.10:4280");serverInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);serverInput.setPadding(dp(13),dp(8),dp(13),dp(8));serverInput.setBackground(box(0xfff2f6ed,9));serverInput.setText(prefs.getString("server",""));card.addView(serverInput,params(-1,dp(52)));space(card,10);
   card.addView(text("Адрес указан в разделе «Подключить устройство». ПК может быть подключён кабелем, телефон — по Wi-Fi. Нужна одна подсеть без изоляции клиентов.",11,MUTED));
   errorText=text(error,12,0xffa65042);space(card,12);card.addView(errorText);space(card,12);
   connectButton=new Button(this);connectButton.setText("Подключиться  →");connectButton.setTextSize(14);connectButton.setAllCaps(false);connectButton.setTextColor(Color.WHITE);connectButton.setBackground(box(GREEN,10));card.addView(connectButton,params(-1,dp(49)));connectButton.setOnClickListener(v->connect());
-  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("Рядом 0.8.4  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
+  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("BesideBox 0.8.5  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
  }
  /** Reject DNS names, public addresses, credentials, paths and ambiguous IPv4 forms. */
  static String validateServer(String value) throws Exception {
@@ -152,7 +152,7 @@ public final class MainActivity extends Activity {
   String host=u.getHost();String[] parts=host.split("\\.");if(parts.length!=4)throw new Exception("Нужен локальный IPv4-адрес, например 192.168.1.10:4280.");
   int[] n=new int[4];for(int i=0;i<4;i++){if(!parts[i].matches("0|[1-9][0-9]{0,2}"))throw new Exception("Проверьте адрес компьютера.");n[i]=Integer.parseInt(parts[i]);if(n[i]>255)throw new Exception("Проверьте адрес компьютера.");}
   boolean local=n[0]==10||(n[0]==192&&n[1]==168)||(n[0]==172&&n[1]>=16&&n[1]<=31)||(n[0]==169&&n[1]==254);
-  if(!local)throw new Exception("Рядом подключается только к устройствам в локальной сети.");
+  if(!local)throw new Exception("BesideBox подключается только к устройствам в локальной сети.");
   int port=u.getPort()==-1?4280:u.getPort();if(port<1||port>65535)throw new Exception("Проверьте номер порта.");
   return "http://"+host+":"+port;
  }
@@ -192,7 +192,7 @@ public final class MainActivity extends Activity {
     }
     local=new DirectProxy(target,(address,number)->TlsTrust.connect(LanNetwork.select(this,address).connect(address,number),address,number,prefs));
    }catch(TlsPin.PinMismatch e){pin=e;problem=e.getMessage();}
-   catch(Exception e){String vpn=LanNetwork.vpnActive(this)?" Активен Happ/VPN: Android не позволяет принудительно обойти чужой VPN. Включите в Happ маршрут локальной сети напрямую (Direct) или добавьте «Рядом» в исключения и повторите.":"";problem="Нет прямой связи. Проверьте адрес и домашнюю Wi-Fi сеть. На главном устройстве разрешите «Рядом» входящие TCP 4280 и UDP 42800 (брандмауэр, в том числе сторонний: ESET, Kaspersky). Если Happ блокирует обход, добавьте «Рядом» в приложения Direct в Happ."+vpn+"\n"+(e.getMessage()==null?"":e.getMessage());}
+   catch(Exception e){String vpn=LanNetwork.vpnActive(this)?" Активен Happ/VPN: Android не позволяет принудительно обойти чужой VPN. Включите в Happ маршрут локальной сети напрямую (Direct) или добавьте «BesideBox» в исключения и повторите.":"";problem="Нет прямой связи. Проверьте адрес и домашнюю Wi-Fi сеть. На главном устройстве разрешите «BesideBox» входящие TCP 4280 и UDP 42800 (брандмауэр, в том числе сторонний: ESET, Kaspersky). Если Happ блокирует обход, добавьте «BesideBox» в приложения Direct в Happ."+vpn+"\n"+(e.getMessage()==null?"":e.getMessage());}
    final String failure=problem;final DirectProxy ready=local;final TlsPin.PinMismatch mismatch=pin;
    runOnUiThread(()->{if(isFinishing()||screenGeneration!=generation){if(ready!=null)ready.close();return;}if(mismatch!=null){connectButton.setEnabled(true);connectButton.setText("Подключиться  →");errorText.setText(failure);showPinReset(mismatch.address());}else if(failure.isEmpty()){if(proxy!=null)proxy.close();proxy=ready;base=proxy.base();hosting=false;prefs.edit().putString("server",target).putString("last_host_id",selectedHostId).putString("last_host_fp",selectedHostFingerprint).apply();showChat();}else{connectButton.setEnabled(true);connectButton.setText("Подключиться  →");errorText.setText(failure);}});});
  }
@@ -229,8 +229,8 @@ public final class MainActivity extends Activity {
  private boolean sameServer(String url){try{URL a=new URL(url),b=new URL(base);return a.getProtocol().equals("http")&&a.getHost().equals(b.getHost())&&a.getPort()==b.getPort()&&a.getUserInfo()==null;}catch(Exception e){return false;}}
  private void showChat(){
   screenGeneration++;root.removeAllViews();
-  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(18),0,dp(10),0);bar.setBackgroundColor(0xffeef3e9);root.addView(bar,params(-1,dp(36)));
-  TextView label=text(hosting?"●  Этот телефон главный":"●  Домашняя сеть · напрямую",10,0xff739164);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button change=new Button(this);change.setText("Выбрать главное");change.setTextSize(10);change.setAllCaps(false);change.setTextColor(0xff6a825e);change.setBackgroundColor(Color.TRANSPARENT);bar.addView(change,params(-2,-1));change.setOnClickListener(v->changeRole());
+  LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setPadding(dp(18),0,dp(10),0);bar.setBackgroundColor(0xffedf0f5);root.addView(bar,params(-1,dp(36)));
+  TextView label=text(hosting?"●  Этот телефон главный":"●  Домашняя сеть · напрямую",10,0xff5d6a7e);bar.addView(label,new LinearLayout.LayoutParams(0,-2,1));Button change=new Button(this);change.setText("Выбрать главное");change.setTextSize(10);change.setAllCaps(false);change.setTextColor(0xff4a5bd0);change.setBackgroundColor(Color.TRANSPARENT);bar.addView(change,params(-2,-1));change.setOnClickListener(v->changeRole());
   web=new WebView(this);web.setBackgroundColor(BG);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setMediaPlaybackRequiresUserGesture(true);s.setBuiltInZoomControls(false);s.setTextZoom(100);
   CookieManager.getInstance().setAcceptCookie(true);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
