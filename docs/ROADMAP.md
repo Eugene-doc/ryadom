@@ -380,7 +380,7 @@
 - [x] **Скачивание.** Карточка с анимированной стрелкой, прогрессом и именем файла; для E2E — прогресс расшифровки.
 - [x] **Стартовое окно.** RolePicker автоматически проверяет обновления до создания/подключения чата; кнопка ручной проверки.
 - [x] **Проверки.** Node 60/60, Android 49/49; Windows и Android 0.8.8 собираются.
-- [x] **Релиз.** `BesideBox-Windows-0.8.8.exe`, `BesideBox-Setup-0.8.8.exe`, `BesideBox-Android-0.8.8.apk`; выпущен 9.12.2026.
+- [x] **Релиз.** [`v0.8.8`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.8): `BesideBox-Windows-0.8.8.exe`, `BesideBox-Setup-0.8.8.exe`, `BesideBox-Android-0.8.8.apk`; выпущен 9.12.2026.
 ### 3.22 0.8.7 — путь установки
 
 - [x] **Папка.** `DefaultDirName` — `Programs\BesideBox`; `UsePreviousAppDir=no`, чтобы новая установка не оставалась в `Programs\Ryadom`.
