@@ -88,6 +88,9 @@ test('icon border, download feedback and startup update check are present', () =
  assert.match(html, /id="download-toast-fill"/);
  assert.match(js, /showDownloadToast/);
  assert.match(js, /fetchDownload/);
+ assert.match(fs.readFileSync(path.join(root, "server.cjs"), "utf8"), /clientErrorPage/);
+ assert.match(fs.readFileSync(path.join(root, "server.cjs"), "utf8"), /window\.ryadom\.chooseRole/);
+ assert.match(fs.readFileSync(path.join(root, "server.cjs"), "utf8"), /Выбрать главное устройство/);
  assert.match(js, /beginDirectDownload/);
  const css = fs.readFileSync(path.join(root, 'public/chat.css'), 'utf8');
  assert.match(css, /download-toast/);

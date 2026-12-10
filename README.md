@@ -1,12 +1,12 @@
-# BesideBox 0.8.9
+# BesideBox 0.8.10
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.9/BesideBox-Windows-0.8.9.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.9/BesideBox-Setup-0.8.9.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.9/BesideBox-Android-0.8.9.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.9)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.10/BesideBox-Windows-0.8.10.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.10/BesideBox-Setup-0.8.10.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.10/BesideBox-Android-0.8.10.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.10)**
 
-Portable: `BesideBox-Windows-0.8.9.exe` · установщик: `BesideBox-Setup-0.8.9.exe` · Android: `BesideBox-Android-0.8.9.apk`.
+Portable: `BesideBox-Windows-0.8.10.exe` · установщик: `BesideBox-Setup-0.8.10.exe` · Android: `BesideBox-Android-0.8.10.apk`.
 
-**[Что нового в 0.8.9](docs/releases/0.8.9.md)** — имя устройства сохраняется между главными и подключениями.
+**[Что нового в 0.8.10](docs/releases/0.8.10.md)** — выход из экрана «главное устройство не отвечает».
 
 ## Возможности
 
@@ -48,7 +48,7 @@ Portable: `BesideBox-Windows-0.8.9.exe` · установщик: `BesideBox-Setu
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.8.9.md](docs/releases/0.8.9.md) | Примечания к текущему выпуску 0.8.9. |
+| [docs/releases/0.8.10.md](docs/releases/0.8.10.md) | Примечания к текущему выпуску 0.8.10. |
 | [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |

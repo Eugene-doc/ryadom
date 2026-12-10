@@ -66,3 +66,4 @@ test('Native bridge authenticates its preface and preserves remote restrictions'
  try{await ready(`http://127.0.0.1:${port}`);assert.equal(await request('RYADOM/1 invalid 192.168.50.2 192.168.50.1','/api/health'),'');const prefix=`RYADOM/1 ${nativeKey} 192.168.50.2 192.168.50.1`;assert.match(await request(prefix,'/api/health'),/200 OK/);assert.match(await request(prefix,'/api/local/status'),/403 Forbidden/);assert.match(await request(prefix,'/api/host-login',{token:'x'}),/403 Forbidden/);assert.equal(await request(`RYADOM/1 ${nativeKey} 192.168.50.2 172.19.0.1`,'/api/health'),'');}
  finally{await stop(host);fs.rmSync(data,{recursive:true,force:true});}
 });
+

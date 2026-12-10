@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.9';
+const VERSION = '0.8.10';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -1162,6 +1162,45 @@ server.listen(PORT, process.env.RYADOM_LAN_STATE ? '127.0.0.1' : '0.0.0.0', () =
  openWindow();
 });
 
+function clientErrorPage(){
+ return `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><title>BesideBox — нет связи</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f4f6;--surface:#fff;--ink:#20212a;--muted:#61636d;--line:#dedee4;--accent:#4a5bd0;--red:#cf4a4a}
+@media (prefers-color-scheme:dark){:root{--bg:#111216;--surface:#191a20;--ink:#f0f1f4;--muted:#a5a7b3;--line:#2b2d36;--accent:#8e9cff}}
+*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--bg);color:var(--ink);font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif;display:grid;place-items:center;padding:24px}
+main{width:min(560px,100%);background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:30px;box-shadow:0 18px 50px rgb(20 22 28 / .08)}
+.mark{width:48px;height:48px;border:3px solid var(--red);border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:20px;color:var(--accent);margin-bottom:22px}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 8px}
+h1{font-size:27px;line-height:1.12;letter-spacing:-.035em;margin:0 0 12px}
+p{font-size:14px;line-height:1.65;color:var(--muted);margin:0 0 12px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin:24px 0 0}
+button{font:inherit;font-size:13px;font-weight:600;border-radius:9px;padding:11px 15px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(.94)}button.secondary:hover{background:color-mix(in srgb,var(--line) 35%,transparent)}
+button:disabled{opacity:.65;cursor:default}.hint{font-size:12px;margin:15px 0 0}.hidden{display:none}
+</style></head>
+<body><main>
+<div class="mark" aria-hidden="true">B</div>
+<p class="eyebrow">BesideBox · соединение</p>
+<h1>Главное устройство не отвечает</h1>
+<p>Похоже, чат на главном устройстве выключен или оно пропало из домашней сети.</p>
+<p>Можно стать главным на этом компьютере или подключиться к другому устройству — без перезапуска приложения.</p>
+<div class="actions"><button class="primary" id="choose-role" type="button">Выбрать главное устройство</button><button class="secondary" id="retry" type="button">Повторить</button></div>
+<p class="hint hidden" id="fallback">Выбор роли недоступен в этом окне. Закройте его и запустите BesideBox снова — откроется стартовое окно.</p>
+</main>
+<script>
+(function(){
+ var choose=document.getElementById('choose-role'),retry=document.getElementById('retry'),fallback=document.getElementById('fallback');
+ choose.addEventListener('click',function(){
+  try{if(window.ryadom&&typeof window.ryadom.chooseRole==='function'){choose.disabled=true;choose.textContent='Открываем выбор…';window.ryadom.chooseRole();return;}}catch(e){}
+  try{if(window.chrome&&window.chrome.webview&&typeof window.chrome.webview.postMessage==='function'){choose.disabled=true;choose.textContent='Открываем выбор…';window.chrome.webview.postMessage('chooseRole');return;}}catch(e){}
+  fallback.classList.remove('hidden');
+ });
+ retry.addEventListener('click',function(){location.reload();});
+})();
+</script></body></html>`;
+}
 // The browser uses loopback. The native tunnel binds each outbound socket to a physical NIC.
 function startClientProxy(){
  const target = new URL(process.env.RYADOM_TARGET); const tunnel = Number(process.env.RYADOM_TUNNEL_PORT); const own = `127.0.0.1:${PORT}`;
@@ -1181,7 +1220,7 @@ function startClientProxy(){
    if (req.url === '/api/state' && reply.statusCode === 200) { const chunks = []; reply.on('data', b => chunks.push(b)); reply.on('end', () => { try { const data = JSON.parse(Buffer.concat(chunks)); data.server.localControls = false; data.server.direct = true; const body = JSON.stringify(data); delete responseHeaders['transfer-encoding']; responseHeaders['content-length'] = Buffer.byteLength(body); res.writeHead(200, responseHeaders); res.end(body); } catch { fail(502, 'Нет ответа от главного устройства'); } }); }
    else { res.writeHead(reply.statusCode, responseHeaders); reply.pipe(res); } res.on('close', () => reply.destroy());
   });
-  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if (req.url === '/' && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" }); res.end('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BesideBox</title><body style="font:18px Segoe UI,sans-serif;padding:10%;background:#f4f4f6;color:#17171b"><h1>Главное устройство не отвечает</h1><p>Проверьте, запущен ли чат, адрес и домашнюю сеть.</p><p>Сменить главное устройство можно через значок BesideBox рядом с часами.</p><a href="/">Повторить</a>'); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
+  upstream.on('error', () => { if (res.headersSent) { res.destroy(); return; } if ((req.url === '/' || req.url.startsWith('/?')) && req.method === 'GET') { res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" }); res.end(clientErrorPage()); } else fail(502, 'Главное устройство недоступно. Проверьте локальную сеть.'); });
   req.on('aborted', () => upstream.destroy()); res.on('close', () => upstream.destroy()); req.pipe(upstream);
  });
  proxy.requestTimeout = 30 * 60 * 1000; proxy.listen(PORT, '127.0.0.1');
