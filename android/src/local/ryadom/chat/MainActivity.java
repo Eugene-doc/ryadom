@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
  private boolean hosting=false;
  private int screenGeneration=0;
  private ValueCallback<Uri[]> fileCallback;
- private final ExecutorService io=Executors.newFixedThreadPool(2);
+ final ExecutorService io=Executors.newFixedThreadPool(2);
 
  private final class Bridge {
   @JavascriptInterface public String appVersion(){return ChatHost.VERSION;}
@@ -84,6 +84,7 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public String deviceName(){return prefs.getString("device-name","");}
   @JavascriptInterface public void saveDeviceName(String value){String name=value==null?"":value.trim();if(name.length()>40)name=name.substring(0,40);if(name.length()>0)prefs.edit().putString("device-name",name).apply();}
   @JavascriptInterface public void chooseRole(){runOnUiThread(()->{try{stopService(new Intent(MainActivity.this,HostService.class));HostService.active=null;}catch(Exception ignored){}new Handler(getMainLooper()).postDelayed(MainActivity.this::recreate,400);});}
+  @JavascriptInterface public void checkUpdates(){runOnUiThread(()->AndroidUpdater.check(MainActivity.this,true));}
  }
  private void rememberDownload(Uri uri,String name){
   try{
@@ -121,8 +122,12 @@ public final class MainActivity extends Activity {
    root.setPadding(insets.getSystemWindowInsetLeft(),top,insets.getSystemWindowInsetRight(),bottom);return WindowInsets.CONSUMED;
   });
   showConnect("");
+  new Handler(getMainLooper()).postDelayed(()->AndroidUpdater.check(this,false),1200);
  }
- private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+ void toast(String message){runOnUiThread(()->Toast.makeText(this,message,Toast.LENGTH_LONG).show());}
+ void setUpdateStatus(String message){
+  runOnUiThread(()->{if(web==null)return;try{String quoted=org.json.JSONObject.quote(message);web.evaluateJavascript("(function(){var s=document.getElementById('update-status');if(s)s.textContent="+quoted+";})()",null);}catch(Exception ignored){}});
+ } private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private GradientDrawable box(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  private TextView text(String value,int size,int color){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setLineSpacing(dp(3),1);return t;}
  private LinearLayout.LayoutParams params(int w,int h){return new LinearLayout.LayoutParams(w,h);}
@@ -146,7 +151,7 @@ public final class MainActivity extends Activity {
   card.addView(text("Адрес указан в разделе «Подключить устройство». ПК может быть подключён кабелем, телефон — по Wi-Fi. Нужна одна подсеть без изоляции клиентов.",11,MUTED));
   errorText=text(error,12,0xffa65042);space(card,12);card.addView(errorText);space(card,12);
   connectButton=new Button(this);connectButton.setText("Подключиться  →");connectButton.setTextSize(14);connectButton.setAllCaps(false);connectButton.setTextColor(Color.WHITE);connectButton.setBackground(box(GREEN,10));card.addView(connectButton,params(-1,dp(49)));connectButton.setOnClickListener(v->connect());
-  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("BesideBox 0.8.11  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
+  space(card,20);card.addView(text("Happ может оставаться включённым. История живёт до завершения главного чата.",10,MUTED));space(outer,25);TextView caption=text("BesideBox "+ChatHost.VERSION+"  ·  Домашняя сеть напрямую",11,MUTED);caption.setGravity(Gravity.CENTER);outer.addView(caption);
  }
  /** Reject DNS names, public addresses, credentials, paths and ambiguous IPv4 forms. */
  static String validateServer(String value) throws Exception {
@@ -262,6 +267,7 @@ public final class MainActivity extends Activity {
   if(request==SAVE_FILE){if(result!=RESULT_OK||data==null||data.getData()==null){downloadUrl="";return;}final Uri uri=data.getData();try{getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}final String url=downloadUrl,cookie=downloadCookie,savedName=downloadName;Toast.makeText(this,"Сохраняем файл…",Toast.LENGTH_SHORT).show();io.execute(()->{String notice="Файл сохранён";HttpURLConnection conn=null;try{conn=(HttpURLConnection)new URL(url).openConnection(Proxy.NO_PROXY);conn.setConnectTimeout(5000);conn.setReadTimeout(60000);conn.setInstanceFollowRedirects(false);if(cookie!=null)conn.setRequestProperty("Cookie",cookie);if(conn.getResponseCode()!=200)throw new Exception();long expected=conn.getContentLengthLong(),count=0;try(InputStream in=conn.getInputStream();OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new Exception();byte[] buffer=new byte[65536];int n;while((n=in.read(buffer))!=-1){out.write(buffer,0,n);count+=n;}if(expected>=0&&count!=expected)throw new Exception();}rememberDownload(uri,savedName);}catch(Exception e){notice="Не удалось сохранить файл. Проверьте соединение и свободное место.";try{android.provider.DocumentsContract.deleteDocument(getContentResolver(),uri);}catch(Exception ignored){}}finally{if(conn!=null)conn.disconnect();}final String message=notice;runOnUiThread(()->{downloadUrl="";downloadName="";Toast.makeText(this,message,Toast.LENGTH_LONG).show();});});}
  }
  @Override protected void onPause(){CookieManager.getInstance().flush();super.onPause();}
+ @Override protected void onResume(){super.onResume();AndroidUpdater.onResume(this);}
  @Override public void onBackPressed(){if(web!=null){web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return true;}return false;})()",value->{if(!"true".equals(value))moveTaskToBack(true);});}else super.onBackPressed();}
  @Override protected void onDestroy(){if(fileCallback!=null){fileCallback.onReceiveValue(null);fileCallback=null;}if(web!=null){web.destroy();web=null;}if(proxy!=null){proxy.close();proxy=null;}io.shutdown();super.onDestroy();}
 }

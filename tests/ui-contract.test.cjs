@@ -101,6 +101,16 @@ test('icon border, download feedback and startup update check are present', () =
  assert.match(picker, /Проверить обновления/);
  assert.match(picker, /CheckUpdates/);
  assert.match(picker, /UpdateChecker\.TryFind/);
+ const androidManifest = fs.readFileSync(path.join(root, 'android/AndroidManifest.xml'), 'utf8');
+ assert.match(androidManifest, /REQUEST_INSTALL_PACKAGES/);
+ assert.match(androidManifest, /UpdateFileProvider/);
+ const updater = fs.readFileSync(path.join(root, 'android/src/local/ryadom/chat/AndroidUpdater.java'), 'utf8');
+ assert.match(updater, /update\.json/);
+ assert.match(updater, /sameSigner/);
+ assert.match(updater, /canRequestPackageInstalls/);
+ assert.match(updater, /ACTION_VIEW/);
+ assert.match(fs.readFileSync(path.join(root, 'android/src/local/ryadom/chat/MainActivity.java'), 'utf8'), /checkUpdates/);
+ assert.match(fs.readFileSync(path.join(root, 'scripts/sign-release.ps1'), 'utf8'), /manifest\.android/);
 });
 test('device name is persisted locally and exposed by native shells', () => {
  assert.match(js, /DEVICE_NAME_KEY/);

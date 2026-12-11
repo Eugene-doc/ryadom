@@ -82,7 +82,25 @@ if (Test-Path -LiteralPath $setupExe) {
   sha256 = $setupHash
   published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
  }
- [IO.File]::WriteAllText((Join-Path $DistDir 'update.json'), ($manifest | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
+ $androidApk = Join-Path $DistDir "BesideBox-Android-$setupVersion.apk"
+ if (Test-Path -LiteralPath $androidApk) {
+  $androidName = [IO.Path]::GetFileName($androidApk)
+  $androidCode = 0
+  try {
+   $androidSource = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $PSScriptRoot) 'android\AndroidManifest.xml'), [Text.Encoding]::UTF8)
+   $androidMatch = [regex]::Match($androidSource, 'android:versionCode="(\d+)"')
+   if ($androidMatch.Success) { $androidCode = [int]$androidMatch.Groups[1].Value }
+  } catch {}
+  $manifest.android = [ordered]@{
+   versionCode = $androidCode
+   versionName = $setupVersion
+   file = $androidName
+   url = "https://github.com/Eugene-doc/ryadom/releases/download/v$setupVersion/$androidName"
+   sha256 = (Get-FileHash -LiteralPath $androidApk -Algorithm SHA256).Hash.ToLower()
+   size = (Get-Item -LiteralPath $androidApk).Length
+  }
+ }
+ [IO.File]::WriteAllText((Join-Path $DistDir 'update.json'), ($manifest | ConvertTo-Json -Compress -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
  Write-Host "update.json: версия $setupVersion"
 }
 

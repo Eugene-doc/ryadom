@@ -1,12 +1,12 @@
-# BesideBox 0.8.11
+# BesideBox 0.8.12
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.11/BesideBox-Windows-0.8.11.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.11/BesideBox-Setup-0.8.11.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.11/BesideBox-Android-0.8.11.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.11)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.12/BesideBox-Windows-0.8.12.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.12/BesideBox-Setup-0.8.12.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.12/BesideBox-Android-0.8.12.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.12)**
 
-Portable: `BesideBox-Windows-0.8.11.exe` · установщик: `BesideBox-Setup-0.8.11.exe` · Android: `BesideBox-Android-0.8.11.apk`.
+Portable: `BesideBox-Windows-0.8.12.exe` · установщик: `BesideBox-Setup-0.8.12.exe` · Android: `BesideBox-Android-0.8.12.apk`.
 
-**[Что нового в 0.8.11](docs/releases/0.8.11.md)** — рейл без дублирующих кнопок.
+**[Что нового в 0.8.12](docs/releases/0.8.12.md)** — обновление Android из приложения.
 
 ## Возможности
 
@@ -48,7 +48,7 @@ Portable: `BesideBox-Windows-0.8.11.exe` · установщик: `BesideBox-Set
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.8.11.md](docs/releases/0.8.11.md) | Примечания к текущему выпуску 0.8.11. |
+| [docs/releases/0.8.12.md](docs/releases/0.8.12.md) | Примечания к текущему выпуску 0.8.12. |
 | [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |
