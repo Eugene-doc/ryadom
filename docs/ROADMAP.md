@@ -389,7 +389,7 @@
 - [x] **Безопасность.** Повторное подключение только после явного подтверждения главного.
 - [x] **Join screen.** Кнопка «← Выбрать главное устройство» вызывает native `chooseRole`; в браузере — подсказка.
 - [x] **Лимит попыток.** Удалён минутный лимит на неверные коды; код остаётся одноразовым и с TTL.
-- [x] **Проверки.** Node 62/62, Android 49/49; Windows/Android 0.8.13 собираются.
+- [x] **Проверки.** Node 62/62, Android 50/50; Windows/Android 0.8.13 собираются.
 - [x] **Релиз.** [`v0.8.13`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.13): `BesideBox-Windows-0.8.13.exe`, `BesideBox-Setup-0.8.13.exe`, `BesideBox-Android-0.8.13.apk`; выпущен 11.12.2026.
 ### 3.27 0.8.12 — Android update
 
