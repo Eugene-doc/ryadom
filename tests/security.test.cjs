@@ -211,3 +211,26 @@ test('Отозванное устройство может попросить п
  const again=await approve(host,repeated.data.requestId);
  assert.equal((await req('/api/state',{cookie:again.cookie})).r.status,200);
 });
+test('Доверенный roster содержит главное устройство для будущего хоста',async()=>{
+ const host=await login();
+ const state=await req('/api/state',{cookie:host});
+ assert.equal(state.r.status,200);
+ const roster=await req('/api/trust/roster',{cookie:host});
+ assert.equal(roster.r.status,200);
+ const own=roster.data.devices.find(device=>device.host===true);
+ assert.ok(own,'host identity must be present in the trust roster: '+JSON.stringify(roster.data));
+ assert.equal(own.host,true);
+ assert.match(own.tokenHash,/^[0-9a-f]{64}$/);
+});
+test('Смена токена устройства требует код и обновляет идентичность',async()=>{
+ const host=await login();
+ const id='d1-'+'e'.repeat(32);
+ const first={deviceId:id,deviceToken:'f'.repeat(64)};
+ await approve(host,await pairRequest(host,'Сменил токен',first));
+ const second={deviceId:id,deviceToken:'a'.repeat(64)};
+ const request=await req('/api/pair',{method:'POST',body:{name:'Сменил токен',code:await pairingCode(host),protocol:6,...second}});
+ assert.equal(request.r.status,202,'changed token must require a fresh code and host approval');
+ await approve(host,request.data.requestId);
+ const auth=await req('/api/auth',{method:'POST',body:{...second,protocol:6}});
+ assert.equal(auth.r.status,200,'new token must authenticate after approval');
+});

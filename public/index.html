@@ -36,6 +36,7 @@
   <form id="join-form">
    <label for="device-name">Имя этого устройства</label><input id="device-name" maxlength="40" placeholder="Например, мой телефон" autocomplete="off" required>
    <label for="pair-code">Код с главного устройства</label><input id="pair-code" class="code-input" placeholder="0000 0000" inputmode="numeric" autocomplete="one-time-code" maxlength="9" pattern="[0-9 ]{8,9}" required>
+   <p class="field-hint">Код нужен только для первого подключения. Знакомые устройства подключаются по своей идентичности.</p>
    <p class="field-hint">Откройте «Подключить устройство» в чате на компьютере.</p>
    <p id="join-pending" class="field-hint" hidden>Ожидайте подтверждения на главном устройстве…</p>
    <p id="join-error" class="form-error" role="alert"></p><button id="join-button" class="button primary" type="submit">Подключиться <svg><use href="#i-arrow"/></svg></button>
@@ -89,7 +90,7 @@
  </nav>
 </div>
 
-<dialog id="settings-dialog" class="settings-dialog"><div class="dialog-head"><div><span class="eyebrow">BESIDEBOX · ВЕРСИЯ 0.8.13</span><h2 id="dialog-title">Подключение и устройства</h2></div><button class="icon-button" id="close-settings" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="dialog-body">
+<dialog id="settings-dialog" class="settings-dialog"><div class="dialog-head"><div><span class="eyebrow">BESIDEBOX · ВЕРСИЯ 0.8.14</span><h2 id="dialog-title">Подключение и устройства</h2></div><button class="icon-button" id="close-settings" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button></div><div class="dialog-body">
  <section id="pairing-section"><p class="dialog-intro">Подключите устройства к одному домашнему роутеру: по кабелю или Wi-Fi. На другом устройстве откройте BesideBox или адрес ниже в браузере.</p><label>1. Адрес главного устройства</label><div id="server-addresses" class="server-addresses"></div><p id="no-address" class="field-hint" hidden>Подключите главное устройство к роутеру по кабелю или Wi-Fi. Затем откройте это окно снова.</p><label class="pairing-label">2. Код подключения</label><div class="pairing-box"><span id="pairing-code">•••• ••••</span><button class="icon-button" id="copy-code" aria-label="Скопировать код"><svg><use href="#i-copy"/></svg></button></div><div class="pairing-caption"><span id="pairing-expiry"></span><button id="new-code" class="text-button">Новый код</button></div><button id="disable-pairing" class="text-button muted">Завершить подключение новых устройств</button></section>
  <section id="client-info" hidden><div class="info-card"><svg><use href="#i-wifi"/></svg><p>Вы подключены к личному чату. Код для других устройств доступен на главном устройстве.</p></div><p id="tls-state" class="field-hint"></p></section>
  <section id="pending-section" class="settings-section" hidden><h3>Запросы на подключение</h3><div id="pending-list"></div></section>

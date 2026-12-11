@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.13';
+const VERSION = '0.8.14';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -524,7 +524,7 @@ const server = http.createServer(async (req, res) => {
     if (!/^d1-[0-9a-f]{32}$/.test(deviceId) || !/^[0-9a-f]{64}$/.test(token)) throw error(400, 'Некорректная идентичность устройства');
     revoked = !!db.prepare('SELECT id FROM revoked_devices WHERE id=?').get(deviceId);
     const existing = db.prepare('SELECT * FROM devices WHERE id=?').get(deviceId);
-    if (existing && (existing.host || !safeEqual(existing.token, sha(token)))) throw error(409, 'Идентичность устройства не совпадает');
+    if (existing && existing.host) throw error(409, 'Идентичность главного устройства нельзя изменить');
     tokenHash = sha(token);
    }
    if (pendingList().length >= MAX_PENDING) throw error(429, 'Слишком много запросов на подключение. Подождите');
@@ -698,7 +698,7 @@ const server = http.createServer(async (req, res) => {
    return send(res, 200, { keys });
   }
   if (route === '/api/trust/roster' && req.method === 'GET') {
-   const devices = db.prepare('SELECT id,name,token,created FROM devices WHERE host=0 ORDER BY created').all().map(x => ({ id: x.id, name: x.name, tokenHash: x.token, created: x.created }));
+   const devices = db.prepare('SELECT id,name,token,host,created FROM devices ORDER BY created').all().map(x => ({ id: x.id, name: x.name, tokenHash: x.token, host: !!x.host, created: x.created }));
    const revoked = db.prepare('SELECT id FROM revoked_devices ORDER BY revokedAt').all().map(x => x.id);
    return send(res, 200, { groupId: metaValue('group_id'), devices, revoked });
   }
@@ -1024,7 +1024,7 @@ const server = http.createServer(async (req, res) => {
     const tokenHash = p.tokenHash || sha(token);
     const device = { id: deviceId, name: p.name.slice(0, 40), token: tokenHash, host: false, created: now() };
     const prior = db.prepare('SELECT * FROM devices WHERE id=?').get(deviceId);
-    if (prior) db.prepare('UPDATE devices SET name=? WHERE id=?').run(device.name, deviceId);
+    if (prior) db.prepare('UPDATE devices SET name=?,token=? WHERE id=?').run(device.name, device.token, deviceId);
     else db.prepare('INSERT INTO devices (id,name,token,host,created) VALUES (?,?,?,0,?)').run(device.id, device.name, device.token, device.created);
     if (p.revoked) db.prepare('DELETE FROM revoked_devices WHERE id=?').run(device.id);
     p.status = 'approved'; p.deviceId = device.id; p.approved = now();

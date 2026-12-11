@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.8.13";static final int PROTOCOL=6;
+ static final String VERSION="0.8.14";static final int PROTOCOL=6;
  static final long MAX_FILE=512L*1024*1024;
  static final int FILE_CHUNK=4*1024*1024,FILE_CHUNKS=128;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
@@ -335,9 +335,9 @@ final class ChatHost implements AutoCloseable {
     change(next->{JSONObject current=find(next.getJSONArray("devices"),"id",oldId);if(current!=null)current.put("id",hostId);JSONArray sessions=next.getJSONArray("sessions");for(int i=0;i<sessions.length();i++){JSONObject session=sessions.getJSONObject(i);if(oldId.equals(session.optString("deviceId")))session.put("deviceId",hostId);}});
     existing=find(state.getJSONArray("devices"),"host","true");
    }
-   if(existing!=null)return existing;
+   if(existing!=null){if(!existing.optString("token").matches("[0-9a-f]{64}")){final String tokenHash=hash(UUID.randomUUID().toString()+UUID.randomUUID().toString());change(next->{JSONObject current=find(next.getJSONArray("devices"),"host","true");if(current!=null)current.put("token",tokenHash);});existing.put("token",tokenHash);}return existing;}
   }
-  final JSONObject created=new JSONObject().put("id",hostId.isEmpty()?UUID.randomUUID().toString():hostId).put("name","Мой Android").put("host",true).put("created",now());
+  final JSONObject created=new JSONObject().put("id",hostId.isEmpty()?UUID.randomUUID().toString():hostId).put("name","Мой Android").put("host",true).put("token",hash(UUID.randomUUID().toString()+UUID.randomUUID().toString())).put("created",now());
   synchronized(this){change(next->next.getJSONArray("devices").put(created));}
   return created;
  }
@@ -480,7 +480,7 @@ final class ChatHost implements AutoCloseable {
      if(!requestedId.matches("d1-[0-9a-f]{32}")||!requestedToken.matches("[0-9a-f]{64}"))throw new MiniHttp.Failure(400,"Некорректная идентичность устройства");
      JSONObject existing=find(state.getJSONArray("devices"),"id",requestedId);
      revoked=find(state.getJSONArray("revoked"),"id",requestedId)!=null;
-     if(existing!=null&&(existing.optBoolean("host")||!safeEqual(existing.optString("token"),hash(requestedToken))))throw new MiniHttp.Failure(409,"Идентичность устройства не совпадает");
+     if(existing!=null&&existing.optBoolean("host"))throw new MiniHttp.Failure(409,"Идентичность главного устройства нельзя изменить");
      finalDeviceId=requestedId;finalTokenHash=hash(requestedToken);
     }else{finalDeviceId=null;finalTokenHash=null;revoked=false;}
     if(pendingList().length()>=maxPending)throw new MiniHttp.Failure(429,"Слишком много запросов на подключение. Подождите");
@@ -515,7 +515,7 @@ final class ChatHost implements AutoCloseable {
   if(sessionEnding&&!request.method.equals("GET")&&!route.equals("/api/host/stop")&&!route.equals("/api/logout"))throw new MiniHttp.Failure(409,"Чат завершается. Дождитесь остановки");
   if(route.equals("/api/trust/roster")&&request.method.equals("GET")){
    JSONObject result;
-   synchronized(this){JSONArray devices=new JSONArray(),revoked=new JSONArray();JSONArray all=state.getJSONArray("devices");for(int i=0;i<all.length();i++){JSONObject entry=all.getJSONObject(i);if(entry.optBoolean("host"))continue;devices.put(new JSONObject().put("id",entry.optString("id")).put("name",entry.optString("name")).put("tokenHash",entry.optString("token")).put("created",entry.optString("created")));}JSONArray revokedState=state.getJSONArray("revoked");for(int i=0;i<revokedState.length();i++)revoked.put(revokedState.getJSONObject(i).optString("id"));result=new JSONObject().put("groupId",state.optString("group_id")).put("devices",devices).put("revoked",revoked);}
+   synchronized(this){JSONArray devices=new JSONArray(),revoked=new JSONArray();JSONArray all=state.getJSONArray("devices");for(int i=0;i<all.length();i++){JSONObject entry=all.getJSONObject(i);devices.put(new JSONObject().put("id",entry.optString("id")).put("name",entry.optString("name")).put("tokenHash",entry.optString("token")).put("host",entry.optBoolean("host")).put("created",entry.optString("created")));}JSONArray revokedState=state.getJSONArray("revoked");for(int i=0;i<revokedState.length();i++)revoked.put(revokedState.getJSONObject(i).optString("id"));result=new JSONObject().put("groupId",state.optString("group_id")).put("devices",devices).put("revoked",revoked);}
    request.json(200,result.toString());return;
   }
   if(route.equals("/api/chats")&&request.method.equals("GET")){request.json(200,new JSONObject().put("chats",chatsFor(device)).toString());return;}
@@ -821,7 +821,7 @@ final class ChatHost implements AutoCloseable {
      created=new JSONObject().put("id",approvedId).put("name",pendingRequest.optString("name")).put("host",false).put("created",now());
      if(!approvedToken.isEmpty())created.put("token",approvedToken);
      JSONObject prior=find(state.getJSONArray("devices"),"id",approvedId);
-     if(prior!=null)change(next->{JSONObject current=find(next.getJSONArray("devices"),"id",created.getString("id"));if(current!=null)current.put("name",created.getString("name"));});
+     if(prior!=null)change(next->{JSONObject current=find(next.getJSONArray("devices"),"id",created.getString("id"));if(current!=null)current.put("name",created.getString("name")).put("token",created.optString("token"));});
      else change(next->next.getJSONArray("devices").put(created));
      final String approvedDeviceId=approvedId;
      if(pendingRequest.optBoolean("revoked"))change(next->remove(next.getJSONArray("revoked"),"id",approvedDeviceId));

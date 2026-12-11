@@ -75,7 +75,7 @@ public final class SessionSecurityTest {
     check(state.optInt("schema",0)==3,"schema must be 3 after migration: "+state.opt("schema"));
     check("legacy".equals(state.optJSONObject("chat").optString("id")),"legacy chat metadata must exist");
     JSONArray devices=state.getJSONArray("devices"),sessions=state.getJSONArray("sessions");
-    for(int i=0;i<devices.length();i++)check(!devices.getJSONObject(i).has("token"),"legacy device token must be removed");
+    for(int i=0;i<devices.length();i++){JSONObject device=devices.getJSONObject(i);check(!device.has("token")||device.optString("token").matches("[0-9a-f]{64}"),"device token must be a hash");}
     for(int i=0;i<sessions.length();i++)check(!"legacy-device".equals(sessions.getJSONObject(i).optString("deviceId")),"legacy session must not be recreated");
    }finally{restarted.close();}
    System.out.println("SSE session binding and one-shot legacy migration checks passed");
