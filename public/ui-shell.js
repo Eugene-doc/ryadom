@@ -90,6 +90,14 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeContext();
   });
+  document.addEventListener('pointerdown', (event) => {
+    const root = app();
+    if (!root || !root.classList.contains('mobile-context-open')) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('.context-panel') || target.closest('#mobile-menu')) return;
+    closeContext();
+  }, true);
 
   function syncAvatar() {
     const source = profileInitial();

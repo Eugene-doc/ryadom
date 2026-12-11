@@ -55,6 +55,8 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /class="status-strip"/);
  assert.match(html, /id="join-back"/);
  assert.match(js, /join-back/);
+ assert.match(fs.readFileSync(path.join(root, 'public/ui-shell.js'), 'utf8'), /pointerdown/);
+ assert.match(fs.readFileSync(path.join(root, 'public/shell.css'), 'utf8'), /mobile-context-open::before/);
  assert.match(html, /class="mobile-nav"/);
  assert.doesNotMatch(fs.readFileSync(path.join(root, 'server.cjs'), 'utf8'), /PAIR_ATTEMPTS_PER_MIN/);
  assert.match(fs.readFileSync(path.join(root, 'server.cjs'), 'utf8'), /p\.revoked/);

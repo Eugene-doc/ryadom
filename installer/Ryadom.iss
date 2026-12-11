@@ -1,9 +1,9 @@
 #define MyAppName "BesideBox"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.8.15"
+  #define MyAppVersion "0.8.16"
 #endif
 #ifndef MySource
-  #define MySource "..\dist\BesideBox-Windows-0.8.15.exe"
+  #define MySource "..\dist\BesideBox-Windows-0.8.16.exe"
 #endif
 #ifndef MyIcon
   #define MyIcon "..\.build\ryadom.ico"
