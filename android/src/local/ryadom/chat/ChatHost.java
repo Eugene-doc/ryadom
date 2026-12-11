@@ -18,7 +18,7 @@ import java.util.concurrent.*;
 final class ChatHost implements AutoCloseable {
  interface Assets {byte[] read(String name) throws IOException;}
  interface Mutation {void apply(JSONObject next) throws Exception;}
- static final String VERSION="0.8.12";static final int PROTOCOL=6;
+ static final String VERSION="0.8.13";static final int PROTOCOL=6;
  static final long MAX_FILE=512L*1024*1024;
  static final int FILE_CHUNK=4*1024*1024,FILE_CHUNKS=128;
  static final int MAX_STREAMS=8,MAX_EVENT_LOG=500,MAX_PENDING_DEFAULT=5;
@@ -28,7 +28,6 @@ final class ChatHost implements AutoCloseable {
  private final SecureRandom random=new SecureRandom();
  private final Map<MiniHttp.Request,Stream> streams=new ConcurrentHashMap<>();
  private final Map<String,Integer> deviceStreams=new HashMap<>();
- private final Map<String,long[]> attempts=new HashMap<>();
  private final Map<String,JSONObject> v2Uploads=new java.util.concurrent.ConcurrentHashMap<>();
  private final Set<String> uploadIds=new HashSet<>();
  private final Map<String,Integer> uploads=new HashMap<>();
@@ -39,7 +38,7 @@ final class ChatHost implements AutoCloseable {
  private final Map<String,Long> hostTokens=new HashMap<>();
  private final Map<String,JSONObject> pending=new LinkedHashMap<>();
  private final long sessionTtl,hostTokenTtl,pairTtl,maxTotal,maxDevice,minFree;
- private final int msgPerMin,uploadPerMin,maxPending,pairAttempts;
+ private final int msgPerMin,uploadPerMin,maxPending;
  private final String nativeKey;
  private final String hostId;
  private final Runnable stop;private final MiniHttp http;private boolean sessionEnding;
@@ -59,8 +58,7 @@ final class ChatHost implements AutoCloseable {
   msgPerMin=(int)number("RYADOM_MSG_PER_MIN",120);
   uploadPerMin=(int)number("RYADOM_UPLOAD_PER_MIN",30);
   maxPending=(int)number("RYADOM_MAX_PENDING",MAX_PENDING_DEFAULT);
-  pairAttempts=(int)number("RYADOM_PAIR_ATTEMPTS_PER_MIN",8);
-  boolean fresh=!stateFile.exists();
+   boolean fresh=!stateFile.exists();
   state=fresh?new JSONObject():new JSONObject(new String(Files.readAllBytes(stateFile.toPath()),StandardCharsets.UTF_8));
   if(!state.has("devices"))state.put("devices",new JSONArray());
   if(!state.has("messages"))state.put("messages",new JSONArray());
@@ -225,7 +223,7 @@ final class ChatHost implements AutoCloseable {
  private synchronized void prunePairs(){long nowMs=System.currentTimeMillis();Iterator<Map.Entry<String,JSONObject>> iterator=pending.entrySet().iterator();while(iterator.hasNext())if(iterator.next().getValue().optLong("expires",0)<nowMs)iterator.remove();}
  private synchronized JSONArray pendingList() throws Exception {
   prunePairs();JSONArray result=new JSONArray();
-  for(JSONObject request:pending.values())if(request.optString("status").equals("pending"))result.put(new JSONObject().put("requestId",request.optString("requestId")).put("name",request.optString("name")).put("ip",request.optString("ip")).put("created",request.optString("created")));
+  for(JSONObject request:pending.values())if(request.optString("status").equals("pending"))result.put(new JSONObject().put("requestId",request.optString("requestId")).put("name",request.optString("name")).put("ip",request.optString("ip")).put("created",request.optString("created")).put("revoked",request.optBoolean("revoked")));
   return result;
  }
  private synchronized JSONArray publicDevices() throws Exception {
@@ -467,10 +465,9 @@ final class ChatHost implements AutoCloseable {
    sessionReply(request,200,raw,new JSONObject().put("ok",true).put("device",new JSONObject().put("id",device.getString("id")).put("name",device.getString("name")).put("host",false)));return;
   }
   if(route.equals("/api/pair")&&request.method.equals("POST")){
-   synchronized(this){long[] attempt=attempts.get(remote);long nowMs=System.currentTimeMillis();if(attempt==null||attempt[1]<nowMs){attempt=new long[]{0,nowMs+60000};attempts.put(remote,attempt);}if(++attempt[0]>pairAttempts)throw new MiniHttp.Failure(429,"Слишком много попыток. Подождите минуту");}
    JSONObject body=body(request);
    if(body.optInt("protocol",0)!=PROTOCOL)throw new MiniHttp.Failure(426,"Обновите BesideBox на этом устройстве до протокола 6");
-   final String requestId;final String deviceName,finalDeviceId,finalTokenHash;
+   final String requestId;final String deviceName,finalDeviceId,finalTokenHash;final boolean revoked;
    synchronized(this){
     prunePairs();
     if(pairingDisabled())throw new MiniHttp.Failure(403,"Код истёк. Создайте новый код на главном устройстве");
@@ -482,15 +479,16 @@ final class ChatHost implements AutoCloseable {
     if(!requestedId.isEmpty()||!requestedToken.isEmpty()){
      if(!requestedId.matches("d1-[0-9a-f]{32}")||!requestedToken.matches("[0-9a-f]{64}"))throw new MiniHttp.Failure(400,"Некорректная идентичность устройства");
      JSONObject existing=find(state.getJSONArray("devices"),"id",requestedId);
-     if(find(state.getJSONArray("revoked"),"id",requestedId)!=null)throw new MiniHttp.Failure(403,"Устройство отозвано на главном");
+     revoked=find(state.getJSONArray("revoked"),"id",requestedId)!=null;
      if(existing!=null&&(existing.optBoolean("host")||!safeEqual(existing.optString("token"),hash(requestedToken))))throw new MiniHttp.Failure(409,"Идентичность устройства не совпадает");
      finalDeviceId=requestedId;finalTokenHash=hash(requestedToken);
-    }else{finalDeviceId=null;finalTokenHash=null;}
+    }else{finalDeviceId=null;finalTokenHash=null;revoked=false;}
     if(pendingList().length()>=maxPending)throw new MiniHttp.Failure(429,"Слишком много запросов на подключение. Подождите");
     newCode(true);
     requestId=token(16);deviceName=name;
     JSONObject pendingRequest=new JSONObject().put("requestId",requestId).put("name",deviceName).put("ip",remote).put("created",now()).put("expires",System.currentTimeMillis()+pairTtl).put("status","pending");
     if(finalDeviceId!=null)pendingRequest.put("deviceId",finalDeviceId).put("tokenHash",finalTokenHash);
+    if(revoked)pendingRequest.put("revoked",true);
     pending.put(requestId,pendingRequest);
    }
    broadcast("pairing",pairing(),true);
@@ -825,6 +823,8 @@ final class ChatHost implements AutoCloseable {
      JSONObject prior=find(state.getJSONArray("devices"),"id",approvedId);
      if(prior!=null)change(next->{JSONObject current=find(next.getJSONArray("devices"),"id",created.getString("id"));if(current!=null)current.put("name",created.getString("name"));});
      else change(next->next.getJSONArray("devices").put(created));
+     final String approvedDeviceId=approvedId;
+     if(pendingRequest.optBoolean("revoked"))change(next->remove(next.getJSONArray("revoked"),"id",approvedDeviceId));
      pendingRequest.put("status","approved").put("deviceId",created.getString("id")).put("approved",now());
      pendingRequest.put("raw",newSession(created));
     }

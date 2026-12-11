@@ -53,7 +53,11 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(html, /class="rail"/);
  assert.match(html, /class="context-panel"/);
  assert.match(html, /class="status-strip"/);
+ assert.match(html, /id="join-back"/);
+ assert.match(js, /join-back/);
  assert.match(html, /class="mobile-nav"/);
+ assert.doesNotMatch(fs.readFileSync(path.join(root, 'server.cjs'), 'utf8'), /PAIR_ATTEMPTS_PER_MIN/);
+ assert.match(fs.readFileSync(path.join(root, 'server.cjs'), 'utf8'), /p\.revoked/);
  assert.equal((html.match(/data-rail=/g) || []).length, 3, 'rail must expose chats, files and settings only');
  assert.equal((html.match(/data-mobile=/g) || []).length, 3, 'mobile nav must expose chats, files and settings only');
  assert.match(html, /id="command-palette"/);

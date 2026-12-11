@@ -8,7 +8,7 @@ const { pipeline } = require('node:stream/promises');
 const { Transform } = require('node:stream');
 const { DatabaseSync } = require('node:sqlite');
 const sea = require('node:sea');
-const VERSION = '0.8.12';
+const VERSION = '0.8.13';
 const PROTOCOL = 6;
 const MAX_FILE = 512 * 1024 * 1024;
 const PORT = Number(process.env.RYADOM_PORT || 4280);
@@ -25,7 +25,6 @@ const MIN_FREE_BYTES = Number(process.env.RYADOM_MIN_FREE_MB || 256) * 1024 * 10
 const MSG_PER_MIN = Number(process.env.RYADOM_MSG_PER_MIN || 120);
 const UPLOAD_PER_MIN = Number(process.env.RYADOM_UPLOAD_PER_MIN || 30);
 const MAX_PENDING = Number(process.env.RYADOM_MAX_PENDING || 5);
-const PAIR_ATTEMPTS_PER_MIN = Number(process.env.RYADOM_PAIR_ATTEMPTS_PER_MIN || 8);
 if (process.env.RYADOM_ROLE === 'client') { startClientProxy(); return; }
 const uploads = path.join(DATA, 'files');
 const uploadsV2 = path.join(DATA, 'files-v2');
@@ -335,7 +334,6 @@ const assetNames = ['index.html', 'app.js', 'e2ee.js', 'style.css', 'tokens.css'
 const assets = new Map(assetNames.map(x => [x, getAsset(x)]));
 
 const clients = new Map();
-const attempts = new Map();
 const activeUploads = new Map();
 const uploadJobs = new Set();
 const uploadMeta = new Map();
@@ -415,7 +413,7 @@ function prunePairs() {
 }
 function pendingList() {
  prunePairs();
- return [...pendingPairs.entries()].filter(([, p]) => p.status === 'pending').map(([requestId, p]) => ({ requestId, name: p.name, ip: p.ip, created: p.created }));
+ return [...pendingPairs.entries()].filter(([, p]) => p.status === 'pending').map(([requestId, p]) => ({ requestId, name: p.name, ip: p.ip, created: p.created, revoked: !!p.revoked }));
 }
 function allowRate(deviceId, kind, limit) {
  const key = deviceId + ':' + kind; const nowMs = Date.now();
@@ -511,9 +509,7 @@ const server = http.createServer(async (req, res) => {
    return send(res, 200, { ok: true, device: { id: d.id, name: d.name, host: false } }, { 'Set-Cookie': sessionCookie(newSession(d.id)) });
   }
   if (route === '/api/pair' && req.method === 'POST') {
-   const ip = address(peer); const entry = attempts.get(ip) || { count: 0, until: Date.now() + 60000 };
-   if (Date.now() > entry.until) { entry.count = 0; entry.until = Date.now() + 60000; }
-   attempts.set(ip, entry); if (++entry.count > PAIR_ATTEMPTS_PER_MIN) throw error(429, 'Слишком много попыток. Подождите минуту');
+   const ip = address(peer);
    prunePairs();
    const body = await json(req);
    if (Number(body.protocol) !== PROTOCOL) throw error(426, 'Обновите BesideBox на этом устройстве до протокола 6');
@@ -523,9 +519,10 @@ const server = http.createServer(async (req, res) => {
    const deviceId = String(body.deviceId || '').toLowerCase();
    const token = String(body.deviceToken || '').toLowerCase();
    let tokenHash = null;
+   let revoked = false;
    if (deviceId || token) {
     if (!/^d1-[0-9a-f]{32}$/.test(deviceId) || !/^[0-9a-f]{64}$/.test(token)) throw error(400, 'Некорректная идентичность устройства');
-    if (db.prepare('SELECT id FROM revoked_devices WHERE id=?').get(deviceId)) throw error(403, 'Устройство отозвано на главном');
+    revoked = !!db.prepare('SELECT id FROM revoked_devices WHERE id=?').get(deviceId);
     const existing = db.prepare('SELECT * FROM devices WHERE id=?').get(deviceId);
     if (existing && (existing.host || !safeEqual(existing.token, sha(token)))) throw error(409, 'Идентичность устройства не совпадает');
     tokenHash = sha(token);
@@ -534,9 +531,9 @@ const server = http.createServer(async (req, res) => {
    pairing = { code: newCode(), expires: Date.now() + PAIR_CODE_TTL };
    broadcast('pairing', { code: pairing.code, expires: pairing.expires }, true);
    const requestId = crypto.randomBytes(16).toString('hex');
-   pendingPairs.set(requestId, { requestId, name, ip, created: now(), expires: Date.now() + PAIR_TTL, status: 'pending', deviceId: deviceId || null, tokenHash });
+   pendingPairs.set(requestId, { requestId, name, ip, created: now(), expires: Date.now() + PAIR_TTL, status: 'pending', deviceId: deviceId || null, tokenHash, revoked });
    logEvent('pair_request', name, ip);
-   broadcast('pair_request', { requestId, name, ip, created: now() }, true);
+   broadcast('pair_request', { requestId, name, ip, created: now(), revoked }, true);
    return send(res, 202, { pending: true, requestId });
   }
   if (route === '/api/pair/status' && req.method === 'GET') {
@@ -1029,6 +1026,7 @@ const server = http.createServer(async (req, res) => {
     const prior = db.prepare('SELECT * FROM devices WHERE id=?').get(deviceId);
     if (prior) db.prepare('UPDATE devices SET name=? WHERE id=?').run(device.name, deviceId);
     else db.prepare('INSERT INTO devices (id,name,token,host,created) VALUES (?,?,?,0,?)').run(device.id, device.name, device.token, device.created);
+    if (p.revoked) db.prepare('DELETE FROM revoked_devices WHERE id=?').run(device.id);
     p.status = 'approved'; p.deviceId = device.id; p.approved = now();
     p.rawToken = newSession(device.id); p.sessionCookie = sessionCookie(p.rawToken);
     logEvent('pair_approved', p.name, p.ip);

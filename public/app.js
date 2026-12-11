@@ -500,3 +500,8 @@ window.addEventListener('online',()=>{if(me){connectEvents();sync();}});
 
 $('download-toast-close')?.addEventListener('click',()=>{clearTimeout(downloadToastTimer);const node=$('download-toast');if(node)node.hidden=true;});
 $('full-image-download')?.addEventListener('click',()=>beginDirectDownload('Изображение'));
+$('join-back')?.addEventListener('click',()=>{
+ try{if(window.ryadom&&typeof window.ryadom.chooseRole==='function'){window.ryadom.chooseRole();return;}}catch{}
+ try{if(window.chrome&&window.chrome.webview&&typeof window.chrome.webview.postMessage==='function'){window.chrome.webview.postMessage('chooseRole');return;}}catch{}
+ toast('Выбор главного устройства доступен в приложении BesideBox');
+});

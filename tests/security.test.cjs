@@ -58,9 +58,9 @@ async function pairingCode(host){
  const {data}=await req('/api/state',{cookie:host});
  return data.pairing.code;
 }
-async function pairRequest(host,name='Телефон'){
+async function pairRequest(host,name='Телефон',identity={}){
  const code=await pairingCode(host);
- const {r,data}=await req('/api/pair',{method:'POST',body:{name,code,protocol:6}});
+ const {r,data}=await req('/api/pair',{method:'POST',body:{name,code,protocol:6,...identity}});
  assert.equal(r.status,202,'pairing must wait for host approval');
  assert.equal(data.pending,true);
  return data.requestId;
@@ -196,4 +196,18 @@ test('Выбор роли доступен сессии главного, но �
  const allowed=await req('/api/local/choose-role',{method:'POST',body:{},cookie:host});
  assert.equal(allowed.r.status,200);
  assert.equal(fs.readFileSync(env.RYADOM_ROLE_SIGNAL,'utf8'),'choose');
+});
+
+test('Отозванное устройство может попросить повторное подключение и требует подтверждения',async()=>{
+ const host=await login();
+ const identity={deviceId:'d1-'+'c'.repeat(32),deviceToken:'d'.repeat(64)};
+ const first=await approve(host,await pairRequest(host,'Возвращенец',identity));
+ const state=await req('/api/state',{cookie:first.cookie});
+ assert.equal(state.r.status,200);
+ const id=state.data.me.id;
+ assert.equal((await req(`/api/host/devices/${encodeURIComponent(id)}`,{method:'DELETE',body:{},cookie:host})).r.status,200);
+ const repeated=await req('/api/pair',{method:'POST',body:{name:'Возвращенец',code:await pairingCode(host),protocol:6,...identity}});
+ assert.equal(repeated.r.status,202,'revoked device must be able to request re-pairing');
+ const again=await approve(host,repeated.data.requestId);
+ assert.equal((await req('/api/state',{cookie:again.cookie})).r.status,200);
 });
