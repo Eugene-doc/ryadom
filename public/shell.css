@@ -278,7 +278,7 @@
   .composer-hint .key-hint { display: none; }
   .mobile-nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 2px;
     min-height: 58px;
     padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
