@@ -279,20 +279,20 @@ function applyState(data,generation=stateGeneration){
  if(reset){messages.clear();canLoadOlder=false;stateGeneration++;}
  $('change-role-button').hidden=!data.server.localControls;maxFile=data.maxFile;if(activeChatId==='legacy'){data.messages.forEach(m=>messages.set(m.id,m));canLoadOlder=data.total>messages.size;}$('app').hidden=false;$('join-screen').hidden=true;$('header-clear-chat-button').hidden=!me.host;
  $('app-version').textContent=`Приложение ${(typeof window.ryadom?.appVersion==='function'?window.ryadom.appVersion():window.ryadom?.appVersion)||'—'} · главное ${data.server.version||'—'}`;
- renderDevices();renderChats();renderMessages();renderPending();updateButtons();saveTrustRoster();ensureE2EE();refreshInvitations();
+ online=true;renderDevices();renderChats();renderMessages();renderPending();updateButtons();saveTrustRoster();ensureE2EE();refreshInvitations();
 }
 async function sync(){
  if(syncing||!me)return;syncing=true;const generation=stateGeneration;
  try{
   const last=Math.max(0,...[...messages.values()].map(m=>m.seq));
   if(last){let cursor=last;while(true){const page=await api(`/api/messages?after=${cursor}&chatId=${encodeURIComponent(activeChatId)}`);if(generation!==stateGeneration)return;const room=chatMeta();for(const m of page){if(m.encrypted){try{if(room?.type==='group')await decryptGroupMessage(m,room);else await decryptPrivateMessage(m,chatKeys.get(activeChatId),room);}catch{m.plain='Не удалось расшифровать сообщение';}}messages.set(m.id,m);}if(page.length<100)break;cursor=page[page.length-1].seq;}}
-  const data=await api('/api/state');if(generation!==stateGeneration)return;applyState(data,generation);
+  const data=await api('/api/state');if(generation!==stateGeneration)return;applyState(data,generation);online=true;renderConnection();if(!events||events.readyState===EventSource.CLOSED)connectEvents();
  }catch(e){if(e.status===401){if(await nativeAuth()){try{const data=await api('/api/state');applyState(data);connectEvents();return;}catch{}}showJoin();toast('Подключите устройство заново');}}finally{syncing=false;}
 }
 function connectEvents(){
- events?.close();events=new EventSource('/api/events');
- events.onopen=()=>{online=true;renderConnection();sync();};
- events.onerror=()=>{online=false;renderConnection();sync();};
+ const source=new EventSource('/api/events');events?.close();events=source;
+ source.onopen=()=>{if(events!==source)return;online=true;renderConnection();sync();};
+ source.onerror=()=>{if(events!==source)return;online=false;renderConnection();sync();};
  events.addEventListener('message',async e=>{const m=JSON.parse(e.data);if(chat&&m.sessionId&&chat.sessionId&&m.sessionId!==chat.sessionId)return;if(m.chatId&&m.chatId!==activeChatId){const room=chats.find(c=>c.id===m.chatId);if(room){room.unread=(room.unread||0)+1;renderChats();}return;}if(chat&&activeChatId==='legacy'&&((typeof m.revision==='number'&&m.revision<chat.revision)||(typeof m.epoch==='number'&&m.epoch<chat.epoch)))return;if(activeChatId!=='legacy'&&m.encrypted){const room=chatMeta();try{if(room?.type==='group')await decryptGroupMessage(m,room);else{const key=await ensureChatKey(room);await decryptPrivateMessage(m,key,room);}}catch{m.plain='Не удалось расшифровать сообщение';}}
  if(chat&&typeof m.epoch==='number'&&m.epoch>chat.epoch){messages.clear();canLoadOlder=false;}stateGeneration++;if(chat&&activeChatId==='legacy'){chat.revision=Math.max(chat.revision??0,m.revision??0);if(typeof m.epoch==='number')chat.epoch=Math.max(chat.epoch??0,m.epoch);}messages.set(m.id,m);renderMessages(m.deviceId===me?.id);});
  events.addEventListener('message_deleted',e=>{const d=JSON.parse(e.data);if(chat&&(d.deletionRevision??0)<(chat.deletionRevision??0))return;stateGeneration++;const old=messages.get(d.id);messages.delete(d.id);if(chat){chat.revision=Math.max(chat.revision??0,d.revision??0);chat.deletionRevision=Math.max(chat.deletionRevision??0,d.deletionRevision??0);}if(old?.file&&$('full-image').src.includes(old.file.id)&&$('image-dialog').open)$('image-dialog').close();const node=$('messages').querySelector(`[data-key="${CSS.escape(d.id)}"]`);node?.remove();renderMessages();});
@@ -496,6 +496,16 @@ $('stop-button').onclick=async()=>{if(!confirm('Выключить чат? Др�
 $('close-image').onclick=()=>$('image-dialog').close();$('image-dialog').addEventListener('close',()=>{$('full-image').removeAttribute('src');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)sync();});
 window.addEventListener('online',()=>{if(me){connectEvents();sync();}});
+let reconnectTimer=null;
+function ensureReconnectLoop(){
+ if(reconnectTimer)return;
+ reconnectTimer=setInterval(()=>{
+  if(!me)return;
+  if(!online)sync();
+  if(events&&events.readyState===EventSource.CLOSED)connectEvents();
+ },4000);
+}
+ensureReconnectLoop();
 (async()=>{try{const connect=new URLSearchParams(location.search).get('connect')==='1';const hash=new URLSearchParams(location.hash.slice(1));const token=hash.get('t');if(token){history.replaceState(null,'',location.pathname);await api('/api/host-login','POST',{token});}else await nativeAuth();applyState(await api('/api/state'));connectEvents();await saveTrustRoster();await applySavedDeviceName();if(connect)openSettings();}catch(e){showJoin();if(e.status!==401)$('join-error').textContent=e.message==='Failed to fetch'?'Нет связи с главным компьютером.':e.message;}})();
 
 $('download-toast-close')?.addEventListener('click',()=>{clearTimeout(downloadToastTimer);const node=$('download-toast');if(node)node.hidden=true;});

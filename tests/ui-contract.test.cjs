@@ -74,6 +74,9 @@ test('0.3.0 UI exposes deletion, clear, downloads and version controls', () => {
  assert.match(js, /clearConnectionLog/);
  assert.match(js, /\/api\/host\/events',\s*'DELETE'/);
  assert.match(js, /checkUpdatesFromApp/);
+ assert.match(js, /ensureReconnectLoop/);
+ assert.match(js, /readyState===EventSource\.CLOSED/);
+ assert.match(js, /events!==source/);
  assert.match(fs.readFileSync(path.join(root, 'windows/ChatWindow.cs'), 'utf8'), /checkUpdates/);
 });
 
