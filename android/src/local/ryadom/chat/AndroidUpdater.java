@@ -44,7 +44,11 @@ final class AndroidUpdater {
   if (manual) activity.setUpdateStatus("Проверяем обновления…");
   activity.io.execute(() -> {
    try {
-    JSONObject root = new JSONObject(fetch(MANIFEST));
+    JSONObject root = null;
+    for (int attempt = 0; attempt < 3; attempt++) {
+     try { root = new JSONObject(fetch(MANIFEST)); break; }
+     catch (Exception retry) { if (attempt == 2) throw retry; try { Thread.sleep(350L * (attempt + 1)); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw retry; } }
+    }
     JSONObject android = root.optJSONObject("android");
     if (android == null) {
      if (manual) activity.toast("В манифесте пока нет Android-обновления");

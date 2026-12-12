@@ -163,11 +163,11 @@ namespace Ryadom {
    if(stopping||updateCheckStarted&& !manual)return;
    updateCheckStarted=true;
    var context=System.Threading.SynchronizationContext.Current;
-   System.Threading.Tasks.Task<bool> check=System.Threading.Tasks.Task.Factory.StartNew<bool>(delegate{UpdateInfo info;return UpdateChecker.TryFind(out info);});
-   check.ContinueWith(delegate(System.Threading.Tasks.Task<bool> task){
+   System.Threading.Tasks.Task<UpdateInfo> check=System.Threading.Tasks.Task.Factory.StartNew<UpdateInfo>(delegate{UpdateInfo info;return UpdateChecker.TryFind(out info)?info:null;});
+   check.ContinueWith(delegate(System.Threading.Tasks.Task<UpdateInfo> task){
     if(stopping)return;
     Action action=delegate{
-     if(task.Result){if(UpdateChecker.Prompt(window,manual))Stop(false);}
+     if(task.Result!=null){if(UpdateChecker.Prompt(window,manual,task.Result))Stop(false);}
      else if(manual)MessageBox.Show("Установлена последняя версия BesideBox.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Information);
     };
     if(context!=null)context.Post(delegate{action();},null);else action();

@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
@@ -28,27 +29,32 @@ namespace Ryadom {
 
   internal static bool TryFind(out UpdateInfo info) {
    info = null;
-   try {
-    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-    var request = (HttpWebRequest)WebRequest.Create(ManifestUrl);
-    request.UserAgent = "Ryadom/" + CurrentVersion;
-    request.Timeout = 5000; request.ReadWriteTimeout = 5000; request.Proxy = null;
-    string json;
-    using (var response = request.GetResponse()) using (var reader = new StreamReader(response.GetResponseStream())) json = reader.ReadToEnd();
-    var versionMatch = Regex.Match(json, "\"version\"\\s*:\\s*\"([^\"]+)\"");
-    var urlMatch = Regex.Match(json, "\"url\"\\s*:\\s*\"([^\"]+)\"");
-    var hashMatch = Regex.Match(json, "\"sha256\"\\s*:\\s*\"([0-9a-fA-F]{64})\"");
-    if (!versionMatch.Success || !urlMatch.Success || !hashMatch.Success) return false;
-    Version version;
-    if (!Version.TryParse(versionMatch.Groups[1].Value, out version) || version <= CurrentVersion) return false;
-    var current = new Version(CurrentVersion.Major, CurrentVersion.Minor, CurrentVersion.Build < 0 ? 0 : CurrentVersion.Build);
-    var candidate = new Version(version.Major, version.Minor, version.Build < 0 ? 0 : version.Build);
-    if (candidate <= current) return false;
-    info = new UpdateInfo { Version = version, Url = urlMatch.Groups[1].Value, Sha256 = hashMatch.Groups[1].Value.ToLowerInvariant() };
-    return true;
-   } catch { return false; }
+   for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+     ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+     var request = (HttpWebRequest)WebRequest.Create(ManifestUrl + "?t=" + DateTime.UtcNow.Ticks);
+     request.UserAgent = "Ryadom/" + CurrentVersion;
+     request.Timeout = 8000; request.ReadWriteTimeout = 8000; request.Proxy = null;
+     request.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
+     string json;
+     using (var response = request.GetResponse()) using (var reader = new StreamReader(response.GetResponseStream())) json = reader.ReadToEnd();
+     var versionMatch = Regex.Match(json, "\"version\"\\s*:\\s*\"([^\"]+)\"");
+     var urlMatch = Regex.Match(json, "\"url\"\\s*:\\s*\"([^\"]+)\"");
+     var hashMatch = Regex.Match(json, "\"sha256\"\\s*:\\s*\"([0-9a-fA-F]{64})\"");
+     if (!versionMatch.Success || !urlMatch.Success || !hashMatch.Success) return false;
+     Version version;
+     if (!Version.TryParse(versionMatch.Groups[1].Value, out version) || version <= CurrentVersion) return false;
+     var current = new Version(CurrentVersion.Major, CurrentVersion.Minor, CurrentVersion.Build < 0 ? 0 : CurrentVersion.Build);
+     var candidate = new Version(version.Major, version.Minor, version.Build < 0 ? 0 : version.Build);
+     if (candidate <= current) return false;
+     info = new UpdateInfo { Version = version, Url = urlMatch.Groups[1].Value, Sha256 = hashMatch.Groups[1].Value.ToLowerInvariant() };
+     return true;
+    } catch {
+     if (attempt < 2) Thread.Sleep(350 * (attempt + 1));
+    }
+   }
+   return false;
   }
-
   internal static string Download(UpdateInfo info) {
    Directory.CreateDirectory(Updates);
    string name = Path.GetFileName(new Uri(info.Url).AbsolutePath);
@@ -90,8 +96,12 @@ namespace Ryadom {
 
   internal static bool Prompt(IWin32Window owner, bool manual) {
    UpdateInfo info;
-   bool found = TryFind(out info);
-   if (!found) { if (manual) MessageBox.Show(owner, "Установлена последняя версия BesideBox.", "Обновления", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
+   if (!TryFind(out info)) { if (manual) MessageBox.Show(owner, "Установлена последняя версия BesideBox.", "Обновления", MessageBoxButtons.OK, MessageBoxIcon.Information); return false; }
+   return Prompt(owner, manual, info);
+  }
+
+  internal static bool Prompt(IWin32Window owner, bool manual, UpdateInfo info) {
+   if (info == null) return Prompt(owner, manual);
    if (!IsInstalled()) {
     if (MessageBox.Show(owner, "Доступна версия " + info.Version + ", но BesideBox запущен в portable-режиме.\n\nОткрыть страницу загрузки установщика?", "Обновление", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes) Process.Start(info.Url);
     return false;

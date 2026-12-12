@@ -12,12 +12,12 @@ namespace Ryadom {
   public bool Hosting;public string Target="";public int TargetPort=4280;public string TargetHostId="",TargetFingerprint="";public LanInterface Network;
   public List<LanInterface> Networks;
   private readonly TextBox address=new TextBox();private readonly ListBox chats=new ListBox();private readonly Label status=new Label();private readonly Button search=new Button();
-  private readonly string previousHostId,previousFingerprint;private FoundChat selected;private readonly Button updates=new Button();private bool checkingUpdates;
+  private readonly string previousHostId,previousFingerprint;private FoundChat selected;private readonly Button updates=new Button();private bool checkingUpdates,manualAfterCheck;private UpdateInfo availableUpdate;
   public RolePicker(string previous) : this(previous,"",""){}
   private static readonly Color Bg=Color.FromArgb(244,244,246),Surface=Color.FromArgb(255,255,255),Ink=Color.FromArgb(23,23,27),Muted=Color.FromArgb(97,99,109),Line=Color.FromArgb(222,222,228),Accent=Color.FromArgb(74,91,208),AccentDark=Color.FromArgb(53,70,184),Warning=Color.FromArgb(138,90,70);
   public RolePicker(string previous,string previousHostId,string previousFingerprint) {
    this.previousHostId=previousHostId??"";this.previousFingerprint=previousFingerprint??"";
-   Text="BesideBox 0.8.17 · выбор главного устройства";ClientSize=new Size(560,620);MinimumSize=new Size(576,660);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
+   Text="BesideBox "+UpdateChecker.CurrentVersion.ToString(3)+" · выбор главного устройства";ClientSize=new Size(560,620);MinimumSize=new Size(576,660);StartPosition=FormStartPosition.CenterScreen;BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
    var logoPanel=new Panel{Bounds=new Rectangle(40,30,44,44),BackColor=Accent};Controls.Add(logoPanel);
    logoPanel.Controls.Add(new Label{Text="B",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleCenter,ForeColor=Surface,Font=new Font("Segoe UI Semibold",19),BackColor=Color.Transparent});
    Controls.Add(new Label{Text="BESIDEBOX · ЛОКАЛЬНЫЙ ЧАТ",Bounds=new Rectangle(102,28,300,18),Font=new Font("Segoe UI",8.5f,FontStyle.Bold),ForeColor=Muted,AutoSize=false});
@@ -33,8 +33,8 @@ namespace Ryadom {
    status.Bounds=new Rectangle(40,442,480,58);status.ForeColor=Warning;status.Font=new Font("Segoe UI",9);status.AutoEllipsis=true;Controls.Add(status);
    if(LanInterfaces.IsLocal(HostOf(previous))){address.Text="";status.Text="Сохранённый адрес относится к этому компьютеру. Выберите другое главное устройство.";}
    Controls.Add(new Label{Text="История принадлежит текущему чату.\nПри завершении главного она очищается у всех устройств.\nBesideBox может оставаться включённым.",Bounds=new Rectangle(40,512,480,68),ForeColor=Muted,Font=new Font("Segoe UI",8.7f)});
-   Controls.Add(new Label{Text="Локальная сеть · без облака",Bounds=new Rectangle(40,592,300,18),ForeColor=Muted,Font=new Font("Segoe UI",8.5f)});
-   updates.Text="Проверить обновления";updates.Bounds=new Rectangle(350,584,170,30);updates.BackColor=Surface;updates.ForeColor=Accent;updates.FlatStyle=FlatStyle.Flat;updates.FlatAppearance.BorderColor=Line;updates.FlatAppearance.BorderSize=1;updates.Font=new Font("Segoe UI",8.5f);updates.Cursor=Cursors.Hand;Controls.Add(updates);updates.Click+=async(s,e)=>await CheckUpdates(true);
+   Controls.Add(new Label{Text="Локальная сеть · без облака · BesideBox "+UpdateChecker.CurrentVersion.ToString(3),Bounds=new Rectangle(40,592,300,18),ForeColor=Muted,Font=new Font("Segoe UI",8.5f)});
+   updates.Text="Проверить обновления";updates.Bounds=new Rectangle(350,584,170,30);updates.BackColor=Surface;updates.ForeColor=Accent;updates.FlatStyle=FlatStyle.Flat;updates.FlatAppearance.BorderColor=Line;updates.FlatAppearance.BorderSize=1;updates.Font=new Font("Segoe UI",8.5f);updates.Cursor=Cursors.Hand;Controls.Add(updates);updates.Click+=async(s,e)=>{if(availableUpdate!=null){UpdateChecker.Prompt(this,true,availableUpdate);return;}await CheckUpdates(true);};
    Shown+=async(s,e)=>{var find=Search();var check=CheckUpdates(false);await Task.WhenAll(find,check);};AcceptButton=join;
   }  private static string HostOf(string value){if(string.IsNullOrWhiteSpace(value))return "";string text=value.Trim();int colon=text.LastIndexOf(':');return colon>0?text.Substring(0,colon):text;}
   internal static RolePicker Restore() {
@@ -60,19 +60,23 @@ namespace Ryadom {
    }catch{return null;}
   }
   private async Task CheckUpdates(bool manual){
-   if(checkingUpdates)return;checkingUpdates=true;updates.Enabled=false;var before=updates.Text;if(manual)updates.Text="Проверяем…";
+   if(checkingUpdates){if(manual){manualAfterCheck=true;updates.Text="Проверяем…";}return;}
+   checkingUpdates=true;var before=updates.Text;if(manual)updates.Text="Проверяем…";
    try{
-    UpdateInfo info=await Task.Run(()=>{UpdateInfo candidate;return UpdateChecker.TryFind(out candidate)?candidate:null;});
-    bool found=info!=null;
+    UpdateInfo info=null;
+    if(manual&&availableUpdate!=null)info=availableUpdate;
+    else info=await Task.Run(()=>{UpdateInfo foundInfo;return UpdateChecker.TryFind(out foundInfo)?foundInfo:null;});
     if(IsDisposed)return;
-    if(found){updates.Text="Доступно "+info.Version;updates.Tag=info;}
+    availableUpdate=info;
+    if(info!=null){updates.Text="Доступно "+info.Version;updates.Tag=info;}
     else{updates.Text="Проверить обновления";updates.Tag=null;}
     if(manual){
-     if(found)UpdateChecker.Prompt(this,true);
+     if(info!=null)UpdateChecker.Prompt(this,true,info);
      else MessageBox.Show(this,"Установлена последняя версия BesideBox.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Information);
     }
    }catch{if(manual)MessageBox.Show(this,"Не удалось проверить обновления. Проверьте подключение к интернету.","Обновления",MessageBoxButtons.OK,MessageBoxIcon.Warning);updates.Text=before;}
    finally{checkingUpdates=false;updates.Enabled=true;}
+   if(manualAfterCheck){manualAfterCheck=false;await CheckUpdates(true);}
   }  private async Task Search(){search.Enabled=false;status.Text="Ищем чаты через Wi-Fi и Ethernet…";try{var found=await Task.Run(()=>{Networks=LanInterfaces.Read();return LanDiscovery.Find(Networks);});if(IsDisposed)return;var visible=found.Where(item=>!LanInterfaces.IsLocal(item.Address)).ToList();chats.Items.Clear();foreach(var item in visible)chats.Items.Add(item);var remembered=!string.IsNullOrEmpty(previousHostId)?visible.FirstOrDefault(item=>item.HostId==previousHostId):null;if(remembered!=null){chats.SelectedItem=remembered;status.Text="Сохранённое главное найдено по идентичности. Проверьте адрес и подключитесь.";}else status.Text=visible.Count>0?"Выберите устройство или введите его адрес вручную.":found.Count>0?"Найден только этот компьютер. Он уже главный — выберите другое устройство или создайте чат здесь.":"Чаты не найдены. Создайте чат на другом устройстве или введите его адрес. Проверьте изоляцию клиентов / гостевую сеть роутера.";}catch(Exception e){if(!IsDisposed)status.Text=e.Message;}finally{if(!IsDisposed)search.Enabled=true;}}
   private void Join(){
    try{
