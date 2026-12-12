@@ -78,7 +78,7 @@
 
 Статус: **выпущен 9.12.2026**; M0–M5 и D1 в релизе, D2 отложен, M7 — приёмка/релиз выполнены с оговорками. Полный план: [2026-12-08-frontend-quiet-signal.md](../superpowers/plans/2026-12-08-frontend-quiet-signal.md). Карта контрактов: [2026-12-08-ui-contract.md](../superpowers/notes/2026-12-08-ui-contract.md). Макеты: [app-desktop.html](../../design/quiet-signal/app-desktop.html), [app-settings.html](../../design/quiet-signal/app-settings.html), [app-mobile.html](../../design/quiet-signal/app-mobile.html). Оценка: **17–22 рабочих дня**; после 0.7.4.
 
-**Итог:** Quiet Signal выпущен: новая оболочка, чат, настройки, Command Palette, темы, D1 native caption. **0.8.1–0.8.17:** protocol 6/E2EE v2, архивный UI добавлен и затем удалён, исправлены окна архива и настроек, нейтральная палитра, RolePicker, переименование в BesideBox, новый значок, выход на всех, путь установки, имя устройства, выход без главного, чистый рейл, обновление Android, повторное подключение, код один раз, reconnect, мобильная шторка и локальный выход. Node 61/61, Android 49/49; D2 и ручная Android-матрица остаются отдельным патчем.
+**Итог:** Quiet Signal выпущен: новая оболочка, чат, настройки, Command Palette, темы, D1 native caption. **0.8.1–0.8.18:** protocol 6/E2EE v2, архивный UI добавлен и затем удалён, исправлены окна архива и настроек, нейтральная палитра, RolePicker, переименование в BesideBox, новый значок, выход на всех, путь установки, имя устройства, выход без главного, чистый рейл, обновление Android, повторное подключение, код один раз, reconnect, мобильная шторка, локальный выход и надёжные обновления. Node 61/61, Android 49/49; D2 и ручная Android-матрица остаются отдельным патчем.
 
 - [x] **M0. Базовая линия.** Карта ID/классов `app.js`, текущие скриншоты 1280×800 и 390×844, фиксация контрактов. **S** — 9.12.2026: тесты 47/47, карта готова, desktop baseline снят (1264×805); mobile baseline 390×844 ещё ожидает.
 - [x] **M1. Точные макеты.** `design/quiet-signal/app-desktop.html`, `app-settings.html`, `app-mobile.html`; `check_design`/`look_design`; утверждение пользователем до production-кода. **M** — 9.12.2026: макеты проверены на 1280×800, 1024×768, 820×1180, 390×844 и 360×800; **утверждены**.
@@ -400,6 +400,7 @@
 - [x] **Launcher.** Автопроверка передаёт найденный UpdateInfo в Prompt без второй загрузки.
 - [x] **Версия.** В стартовом меню отображается текущая версия BesideBox.
 - [x] **Проверки.** Node 64/64, Android 52/52; Windows/Android 0.8.18 собираются.
+- [x] **Релиз.** [`v0.8.18`](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.18): `BesideBox-Windows-0.8.18.exe`, `BesideBox-Setup-0.8.18.exe`, `BesideBox-Android-0.8.18.apk`; выпущен 12.12.2026.
 ### 3.32 0.8.17 — локальный выход
 
 - [x] **UI.** `logout-button` стал `button secondary` с `type="button"`; disabled на время запроса.
