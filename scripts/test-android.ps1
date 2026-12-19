@@ -1,8 +1,8 @@
-﻿param([string]$SdkPath='C:\Program Files (x86)\Android\android-sdk',[string]$JdkPath='C:\Program Files\Android\openjdk\jdk-21.0.8')
+﻿param([string]$SdkPath='C:\Program Files (x86)\Android\android-sdk',[string]$JdkPath='C:\Program Files\Android\openjdk\jdk-21.0.13.1')
 $ErrorActionPreference='Stop'
 $ProjectRoot=Split-Path -Parent $PSScriptRoot
 $BuildRoot=Join-Path $env:TEMP 'RyadomAndroidBuild'
-$AndroidJar=Join-Path $SdkPath 'platforms\android-35\android.jar'
+$AndroidJar=(Get-ChildItem (Join-Path $SdkPath 'platforms') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'android.jar') } | Sort-Object Name -Descending | Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName 'android.jar' })
 $TestClasses=Join-Path $BuildRoot 'test-classes'
 New-Item -ItemType Directory -Path $TestClasses -Force | Out-Null
 $JsonJar=Join-Path $ProjectRoot '.tools\java\json.jar'

@@ -182,8 +182,11 @@
 }
 .header-title h1 { font-size: 20px; letter-spacing: -.035em; }
 .connection { font-size: 11px; color: var(--muted); }
-.status-dot { width: 6px; height: 6px; }
-.status-dot.online { background: var(--teal); }
+.status-dot { width: 8px; height: 8px; }
+.status-dot.online { background: #52a374; }
+.status-dot.offline { background: var(--danger); }
+.small-dot { width: 7px; height: 7px; background: var(--danger); }
+.small-dot.online { background: #52a374; }
 .header-actions { gap: 7px; }
 .chat-header .icon-button { width: 32px; height: 32px; border-radius: 8px; }
 .chat-header .button { min-height: 32px; padding: 7px 11px; border-radius: 8px; font-size: 11px; }

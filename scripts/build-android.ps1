@@ -1,14 +1,15 @@
 ﻿param(
  [string]$SdkPath = 'C:\Program Files (x86)\Android\android-sdk',
- [string]$JdkPath = 'C:\Program Files\Android\openjdk\jdk-21.0.8',
+ [string]$JdkPath = 'C:\Program Files\Android\openjdk\jdk-21.0.13.1',
  [string]$SigningDir = $env:RYADOM_SIGNING_DIR,
  [switch]$CreateSigningKey
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $BuildRoot = Join-Path $env:TEMP 'RyadomAndroidBuild'
-$BuildTools = Join-Path $SdkPath 'build-tools\36.0.0'
-$AndroidJar = Join-Path $SdkPath 'platforms\android-35\android.jar'
+$BuildTools = Get-ChildItem (Join-Path $SdkPath 'build-tools') -Directory | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty FullName
+if (-not $BuildTools) { throw 'Android build-tools not found' }
+$AndroidJar = (Get-ChildItem (Join-Path $SdkPath 'platforms') -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'android.jar') } | Sort-Object Name -Descending | Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName 'android.jar' })
 $JavaBin = Join-Path $JdkPath 'bin'
 $SignDir = if ($SigningDir) { $SigningDir } else { Join-Path $env:LOCALAPPDATA 'RyadomSigning' }
 if ($SignDir -match 'OneDrive|Dropbox|Google Drive|iCloud') { Write-Warning "Каталог подписи находится в синхронизируемой папке: $SignDir. Перенесите ключ в защищённое место." }
