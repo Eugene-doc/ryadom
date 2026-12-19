@@ -6,19 +6,19 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('0.8.20 versions and protocol are consistent', () => {
+test('0.8.21 versions and protocol are consistent', () => {
  const pkg = JSON.parse(read('package.json'));
  const server = read('server.cjs');
- assert.equal(pkg.version, '0.8.20');
- assert.match(server, /const VERSION = '0\.8\.20'/);
+ assert.equal(pkg.version, '0.8.21');
+ assert.match(server, /const VERSION = '0\.8\.21'/);
  assert.match(server, /const PROTOCOL = 6/);
- assert.match(read('windows/AssemblyInfo.cs'), /0\.8\.20\.0/);
+ assert.match(read('windows/AssemblyInfo.cs'), /0\.8\.21\.0/);
  assert.match(read('windows/RolePicker.cs'), /UpdateChecker\.CurrentVersion\.ToString\(3\)/);
- assert.match(read('public/index.html'), /ВЕРСИЯ 0\.8\.20/);
- assert.match(read('android/AndroidManifest.xml'), /versionCode="43"/);
- assert.match(read('android/AndroidManifest.xml'), /versionName="0\.8\.20"/);
+ assert.match(read('public/index.html'), /ВЕРСИЯ 0\.8\.21/);
+ assert.match(read('android/AndroidManifest.xml'), /versionCode="44"/);
+ assert.match(read('android/AndroidManifest.xml'), /versionName="0\.8\.21"/);
  const host = read('android/src/local/ryadom/chat/ChatHost.java');
- assert.match(host, /VERSION="0\.8\.20"/);
+ assert.match(host, /VERSION="0\.8\.21"/);
  assert.match(host, /PROTOCOL=6/);
  assert.match(read('android/src/local/ryadom/chat/MainActivity.java'), /BesideBox "\+ChatHost\.VERSION/);
  assert.match(read('scripts/build-windows.cjs'), /BesideBox-Windows-\$\{version\}\.exe/);

@@ -129,6 +129,7 @@
 .context-panel .chat-list-room strong { font-size: 12px; }
 .context-panel .chat-list-room small { font-size: 11px; }
 .context-panel .device-list { max-height: 165px; }
+#device-list { flex: 1 1 0; min-height: 0; max-height: none; }
 .context-panel .device-row { padding: 8px; border-radius: 8px; }
 .context-panel .device-row:hover { background: var(--surface-soft); }
 .context-panel .device-row strong { font-size: 11px; }
