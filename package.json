@@ -1,6 +1,6 @@
 {
   "name": "ryadom-lan-chat",
-  "version": "0.8.19",
+  "version": "0.8.20",
   "private": true,
   "description": "Личный чат для устройств в одной домашней сети",
   "scripts": {

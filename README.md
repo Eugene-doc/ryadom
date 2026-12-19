@@ -1,12 +1,12 @@
-# BesideBox 0.8.19
+# BesideBox 0.8.20
 
 Личный мини-чат для Windows и Android. Обменивайтесь текстом, фото, видео и файлами между своими устройствами в одной домашней сети — без интернета и аккаунтов.
 
-**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.19/BesideBox-Windows-0.8.19.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.19/BesideBox-Setup-0.8.19.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.19/BesideBox-Android-0.8.19.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.19)**
+**[Portable для Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.20/BesideBox-Windows-0.8.20.exe) · [Установщик Windows](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.20/BesideBox-Setup-0.8.20.exe) · [Android](https://github.com/Eugene-doc/ryadom/releases/download/v0.8.20/BesideBox-Android-0.8.20.apk) · [Все файлы выпуска](https://github.com/Eugene-doc/ryadom/releases/tag/v0.8.20)**
 
-Portable: `BesideBox-Windows-0.8.19.exe` · установщик: `BesideBox-Setup-0.8.19.exe` · Android: `BesideBox-Android-0.8.19.apk`.
+Portable: `BesideBox-Windows-0.8.20.exe` · установщик: `BesideBox-Setup-0.8.20.exe` · Android: `BesideBox-Android-0.8.20.apk`.
 
-**[Что нового в 0.8.19](docs/releases/0.8.19.md)** — увеличенные зелёные и красные статусы устройств.
+**[Что нового в 0.8.20](docs/releases/0.8.20.md)** — статусы устройств 10 px, неактивные красные.
 
 ## Возможности
 
@@ -48,7 +48,7 @@ Portable: `BesideBox-Windows-0.8.19.exe` · установщик: `BesideBox-Set
 | [docs/GUIDE.md](docs/GUIDE.md) | Подробная инструкция: установка, Happ, сеть, хранение данных и сборка из исходников. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Дорожная карта обновлений: срочная безопасность, средние и малозначительные правки, функции, инженерия. |
 | [docs/releases/](docs/releases/) | «Что нового» для каждого выпуска; правило и шаблон для будущих релизов. |
-| [docs/releases/0.8.19.md](docs/releases/0.8.19.md) | Примечания к текущему выпуску 0.8.19. |
+| [docs/releases/0.8.20.md](docs/releases/0.8.20.md) | Примечания к текущему выпуску 0.8.20. |
 | [docs/releases/0.7.3.md](docs/releases/0.7.3.md) | Примечания к выпуску 0.7.3. |
 | [docs/releases/0.7.2.md](docs/releases/0.7.2.md) | Примечания к выпуску 0.7.2. |
 | [docs/releases/0.7.1.md](docs/releases/0.7.1.md) | Примечания к выпуску 0.7.1. |
